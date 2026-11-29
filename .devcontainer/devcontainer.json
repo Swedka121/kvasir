@@ -20,7 +20,8 @@
 	"containerEnv": {
 		"NX_DAEMON": "true"
 	},
-	"onCreateCommand": "npm i nx@^24.0.0 -g"
+	"onCreateCommand": "npm i nx@^24.0.0 -g",
+	"postCreateCommand": "sudo apt-get update && sudo apt-get install -y postgresql-18-pgvector"
 
 	// Features to add to the dev container. More info: https://containers.dev/features.
 	// "features": {},

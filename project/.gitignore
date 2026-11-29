@@ -57,3 +57,4 @@ vitest.config.*.timestamp*
 
 .env
 apps/**/.env
+google_service_ac.json

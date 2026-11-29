@@ -1,5 +1,9 @@
 import { defineConfig } from '@mikro-orm/postgresql';
 import { betterAuthEntities } from './entities/auth';
+import { RuneSch } from './entities/rune';
+import { RuneImageSch } from './entities/runeImage';
+import { RuneTextSch } from './entities/runeText';
+import { TomSch } from './entities/tom';
 import { ReflectMetadataProvider } from '@mikro-orm/decorators/legacy';
 import { Logger } from '@nestjs/common';
 import { config as loadEnv } from 'dotenv';
@@ -36,9 +40,10 @@ if (!clientUrl) {
 const logger = new Logger('ORM');
 
 export const mikroOrmConfig = defineConfig({
+  name: 'default',
   clientUrl,
   debug: true,
-  entities: [...betterAuthEntities],
+  entities: [...betterAuthEntities, TomSch, RuneSch, RuneImageSch, RuneTextSch],
   logger: logger.log.bind(logger),
   metadataProvider: ReflectMetadataProvider,
   extensions: [Migrator],
