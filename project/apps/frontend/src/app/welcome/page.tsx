@@ -1,3 +1,4 @@
+'use client';
 import Grainient from '@org/ui/components/Grainient';
 import { Button } from '@org/ui/components/ui/button';
 import * as Card from '@org/ui/components/ui/card';
