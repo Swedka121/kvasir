@@ -1,6 +1,4 @@
 import { Logger, Module } from '@nestjs/common';
-import { AppController } from './app.controller';
-import { AppService } from './app.service';
 import { MikroOrmModule } from '@mikro-orm/nestjs';
 import { mikroOrmConfig } from '../mikro-orm.config';
 import { AuthService } from '../lib/auth.service';
@@ -13,7 +11,6 @@ import { TomManagerModule } from '../tomManager/tomManager.module';
     AuthWrapperModule.register(),
     TomManagerModule,
   ],
-  controllers: [AppController],
-  providers: [AppService, AuthService],
+  providers: [AuthService],
 })
 export class AppModule {}

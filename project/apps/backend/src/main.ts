@@ -5,6 +5,8 @@
 
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { apiReference } from '@scalar/nestjs-api-reference';
 import { AppModule } from './app/app.module';
 import { MikroORM } from '@mikro-orm/core';
 
@@ -23,6 +25,14 @@ async function bootstrap() {
   });
   const globalPrefix = 'api';
   app.setGlobalPrefix(globalPrefix);
+
+  const openApiConfig = new DocumentBuilder()
+    .setTitle('Kvasir API')
+    .setDescription('API reference for Kvasir.')
+    .setVersion('1.0.0')
+    .build();
+  const openApiDocument = SwaggerModule.createDocument(app, openApiConfig);
+  app.use('/reference', apiReference({ content: openApiDocument }));
 
   const orm = app.get(MikroORM);
   await orm.migrator.up();

@@ -14,7 +14,6 @@ import { TomSch } from '../entities/tom';
 import { PdfParseService } from '../pdfParser/pdfParser.service';
 
 const MAX_PDF_SIZE = 20 * 1024 * 1024;
-const UUID_PATTERN = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/iu;
 
 export type TomPdfUpload = {
   originalname: string;
@@ -38,10 +37,6 @@ export class TomManagerService {
   }
 
   async getRunesForTom(userId: string, tomId: string) {
-    if (!UUID_PATTERN.test(tomId)) {
-      throw new BadRequestException('Tom ID must be a UUID.');
-    }
-
     const tom = await this.entityManager.findOne(TomSch, { id: tomId, userId });
     if (!tom) {
       throw new NotFoundException('Tom not found.');

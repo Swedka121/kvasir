@@ -4,6 +4,7 @@ import {
   Get,
   Param,
   Post,
+  ValidationPipe,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
@@ -13,6 +14,7 @@ import {
   type UserSession,
 } from '@thallesp/nestjs-better-auth';
 import { TomManagerService, type TomPdfUpload } from './tomManager.service';
+import { GetRunesForTomDto } from './dto/get-runes-for-tom.dto';
 
 @Controller('toms')
 export class TomManagerController {
@@ -26,9 +28,12 @@ export class TomManagerController {
   @Get(':tomId/runes')
   getRunesForTom(
     @Session() session: UserSession,
-    @Param('tomId') tomId: string,
+    @Param(new ValidationPipe()) params: GetRunesForTomDto,
   ) {
-    return this.tomManagerService.getRunesForTom(session.user.id, tomId);
+    return this.tomManagerService.getRunesForTom(
+      session.user.id,
+      params.tomId,
+    );
   }
 
   @Post()

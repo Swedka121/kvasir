@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "skills": {
+    "scalar-api-reference": {
+      "source": "scalar/scalar",
+      "commit": "7885da57beb4d493a6060ccec7925d8b180b29ff",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/scalar-api-reference/SKILL.md",
+      "computedHash": "a548ece53e30254c6d60e5576ffcf7673cd0c0226236e426fbc519b3aaaef977"
+    }
+  }
+}
