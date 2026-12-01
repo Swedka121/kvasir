@@ -5,6 +5,11 @@
   "nx": {
     "sourceRoot": "apps/frontend/src",
     "targets": {
+      "build": {
+        "dependsOn": [
+          "^build"
+        ]
+      },
       "typecheck": {
         "dependsOn": [
           "^build",
