@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "license": "MIT",
   "scripts": {
-    "prepare": "cd .. && husky project/.husky"
+    "prepare": "if [ \"$HUSKY\" != \"0\" ]; then cd .. && husky project/.husky; fi"
   },
   "private": true,
   "devDependencies": {
