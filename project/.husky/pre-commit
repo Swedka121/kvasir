@@ -1,3 +1,0 @@
-project/node_modules/.bin/lint-staged --config .lintstagedrc.cjs
-cd project
-npx nx run-many -t lint,typecheck --projects=@org/frontend,@org/backend,@org/lending

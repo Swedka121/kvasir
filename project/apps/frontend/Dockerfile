@@ -19,7 +19,7 @@ ENV PATH="/root/.cargo/bin:${PATH}"
 
 WORKDIR /workspace
 COPY . .
-RUN HUSKY=0 npm ci
+RUN npm ci
 RUN npm run tauri --workspace=@org/frontend -- build
 
 FROM alpine:3.21

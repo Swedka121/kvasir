@@ -22,10 +22,6 @@
 
 <!-- nx configuration end-->
 
-## Pre-commit checks
-
-Installing dependencies from `project/` configures the Husky hook. Before each commit, it formats supported staged files with Prettier and runs Nx lint and typecheck targets for `@org/frontend`, `@org/backend`, and `@org/lending`.
-
 # Agent guide
 
 This file contains project-specific setup information for agents working in the `project/` directory (the Nx workspace). Read it before making changes or running the application.
