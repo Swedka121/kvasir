@@ -2,7 +2,7 @@ FROM node:24-bookworm-slim AS dependencies
 
 WORKDIR /workspace
 COPY . .
-RUN HUSKY=0 npm ci --omit=dev --workspace=@org/backend --include-workspace-root
+RUN npm ci --omit=dev --workspace=@org/backend
 
 FROM node:24-bookworm-slim
 
