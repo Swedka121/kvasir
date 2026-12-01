@@ -50,7 +50,9 @@
       "plugin": "@nx/docker",
       "options": {
         "buildTarget": {
-          "name": "docker:build"
+          "name": "docker:build",
+          "cwd": ".",
+          "args": ["--file {projectRoot}/Dockerfile"]
         },
         "runTarget": {
           "name": "docker:run"

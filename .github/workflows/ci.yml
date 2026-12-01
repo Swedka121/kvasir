@@ -1,0 +1,298 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  release:
+    types:
+      - published
+
+permissions:
+  contents: read
+
+jobs:
+  affected:
+    runs-on: ubuntu-latest
+    outputs:
+      base: ${{ steps.range.outputs.base }}
+      head: ${{ steps.range.outputs.head }}
+      frontend: ${{ steps.projects.outputs.frontend }}
+      backend: ${{ steps.projects.outputs.backend }}
+      lending: ${{ steps.projects.outputs.lending }}
+      any_app: ${{ steps.projects.outputs.any_app }}
+      affected_apps: ${{ steps.projects.outputs.affected_apps }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: project/package-lock.json
+
+      - run: npm ci
+        working-directory: project
+
+      - name: Determine Nx commit range
+        id: range
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+            base="$PR_BASE_SHA"
+            head="$PR_HEAD_SHA"
+          elif [[ "$GITHUB_EVENT_NAME" == "release" ]]; then
+            base="$(git describe --tags --abbrev=0 "${GITHUB_SHA}^" 2>/dev/null || true)"
+            if [[ -z "$base" ]]; then
+              base="$(git rev-list --max-parents=0 "$GITHUB_SHA")"
+            fi
+            head="$GITHUB_SHA"
+          else
+            base="$PUSH_BEFORE_SHA"
+            head="$GITHUB_SHA"
+          fi
+
+          if [[ -z "$base" || "$base" =~ ^0+$ ]]; then
+            base="$(git hash-object -t tree /dev/null)"
+          fi
+
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          echo "head=$head" >> "$GITHUB_OUTPUT"
+        working-directory: project
+
+      - name: Find affected apps
+        id: projects
+        env:
+          NX_BASE: ${{ steps.range.outputs.base }}
+          NX_HEAD: ${{ steps.range.outputs.head }}
+        run: |
+          npx nx show projects --affected --base="$NX_BASE" --head="$NX_HEAD" --json \
+            > "$RUNNER_TEMP/affected-projects.json"
+
+          node - "$RUNNER_TEMP/affected-projects.json" <<'NODE' >> "$GITHUB_OUTPUT"
+          const fs = require('node:fs');
+          const projects = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+          const affected = {
+            frontend: projects.includes('@org/frontend'),
+            backend: projects.includes('@org/backend'),
+            lending: projects.includes('@org/lending'),
+          };
+          const affectedApps = Object.entries(affected)
+            .filter(([, isAffected]) => isAffected)
+            .map(([name]) => `@org/${name}`);
+          for (const [name, value] of Object.entries(affected)) {
+            console.log(`${name}=${value}`);
+          }
+          console.log(`any_app=${Object.values(affected).some(Boolean)}`);
+          console.log(`affected_apps=${affectedApps.join(',')}`);
+          NODE
+        working-directory: project
+
+  quality:
+    needs: affected
+    if: needs.affected.outputs.any_app == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: project/package-lock.json
+
+      - run: npm ci
+        working-directory: project
+
+      - name: Lint and typecheck affected apps
+        run: >
+          npx nx run-many -t lint,typecheck
+          --projects="${{ needs.affected.outputs.affected_apps }}"
+        working-directory: project
+
+  frontend:
+    needs: [affected, quality]
+    if: needs.affected.outputs.frontend == 'true' && github.event_name != 'release'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: project/package-lock.json
+
+      - run: npm ci
+        working-directory: project
+
+      - name: Build affected static pages
+        run: >
+          npx nx run-many -t build --projects=@org/frontend
+        working-directory: project
+
+  release:
+    needs: [affected, quality]
+    if: needs.affected.outputs.frontend == 'true' && github.event_name == 'release'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: project/package-lock.json
+
+      - run: npm ci
+        working-directory: project
+
+      - name: Build Tauri release bundles
+        run: >
+          npx nx run-many -t docker:build --projects=@org/frontend
+        working-directory: project
+
+      - name: Extract release artifacts
+        run: |
+          mkdir -p release-artifacts
+          docker create --name frontend-release apps-frontend
+          docker cp frontend-release:/artifacts/tauri release-artifacts/tauri
+          docker cp frontend-release:/artifacts/static release-artifacts/static
+          docker rm frontend-release
+          tar -czf release-artifacts/static-pages.tar.gz -C release-artifacts static
+        working-directory: project
+
+      - name: Upload assets to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            project/release-artifacts/tauri/**/*
+            project/release-artifacts/static-pages.tar.gz
+
+  backend:
+    needs: [affected, quality]
+    if: needs.affected.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: project/package-lock.json
+
+      - run: npm ci
+        working-directory: project
+
+      - name: Build affected Docker image
+        run: >
+          npx nx run-many -t docker:build --projects=@org/backend
+        working-directory: project
+
+      - name: Log in to GitHub Container Registry
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Tag and push backend image
+        if: github.event_name != 'pull_request'
+        env:
+          OWNER: ${{ github.repository_owner }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          owner="${OWNER,,}"
+          image="ghcr.io/${owner}/kvasir/backend"
+          if [[ "$GITHUB_EVENT_NAME" == "release" ]]; then
+            tag="$RELEASE_TAG"
+          else
+            tag="sha-${GITHUB_SHA::7}"
+          fi
+
+          docker tag apps-backend "${image}:${tag}"
+          docker push "${image}:${tag}"
+
+          if [[ "$GITHUB_REF" == "refs/heads/main" || "$GITHUB_EVENT_NAME" == "release" ]]; then
+            docker tag apps-backend "${image}:latest"
+            docker push "${image}:latest"
+          fi
+        working-directory: project
+
+  lending:
+    needs: [affected, quality]
+    if: needs.affected.outputs.lending == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: project/package-lock.json
+
+      - run: npm ci
+        working-directory: project
+
+      - name: Build affected Docker image
+        run: >
+          npx nx run-many -t docker:build --projects=@org/lending
+        working-directory: project
+
+      - name: Log in to GitHub Container Registry
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Tag and push lending image
+        if: github.event_name != 'pull_request'
+        env:
+          OWNER: ${{ github.repository_owner }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          owner="${OWNER,,}"
+          image="ghcr.io/${owner}/kvasir/lending"
+          if [[ "$GITHUB_EVENT_NAME" == "release" ]]; then
+            tag="$RELEASE_TAG"
+          else
+            tag="sha-${GITHUB_SHA::7}"
+          fi
+
+          docker tag apps-lending "${image}:${tag}"
+          docker push "${image}:${tag}"
+
+          if [[ "$GITHUB_REF" == "refs/heads/main" || "$GITHUB_EVENT_NAME" == "release" ]]; then
+            docker tag apps-lending "${image}:latest"
+            docker push "${image}:latest"
+          fi
+        working-directory: project

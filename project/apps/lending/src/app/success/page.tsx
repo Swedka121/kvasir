@@ -77,7 +77,11 @@ export default function SuccessPage() {
       <div className="h-max w-max items-center my-auto flex flex-col gap-2">
         <h2 className="text-3xl font-bold">Sign in successed!</h2>
         <p className="text-sm font-light">You can open Kvasir now</p>
-        {!deepLink ? (
+        {error ? (
+          <p role="alert" className="text-sm text-red-600">
+            {error}
+          </p>
+        ) : !deepLink ? (
           <Spinner />
         ) : (
           <Link href={deepLink} className="mt-10">

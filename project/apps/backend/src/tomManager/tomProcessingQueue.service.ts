@@ -8,10 +8,7 @@ import type {
   TomProcessingProgress,
   TomProcessingUpdate,
 } from '../lib/tomProcessing.types';
-import {
-  TomManagerService,
-  type TomPdfUpload,
-} from './tomManager.service';
+import { TomManagerService, type TomPdfUpload } from './tomManager.service';
 import { TomProcessingGateway } from './tomProcessing.gateway';
 
 type TomProcessingJob = {
@@ -174,7 +171,7 @@ export class TomProcessingQueueService {
   }
 
   @Cron(CronExpression.EVERY_MINUTE)
-  private async cleanupStaleToms(): Promise<void> {
+  async cleanupStaleToms(): Promise<void> {
     if (this.isCleaningStaleToms) return;
     this.isCleaningStaleToms = true;
 
@@ -202,8 +199,7 @@ export class TomProcessingQueueService {
         );
       }
     } catch (error) {
-      const message =
-        error instanceof Error ? error.message : 'Unknown error';
+      const message = error instanceof Error ? error.message : 'Unknown error';
       this.logger.error(`Failed to clean up stale Toms: ${message}`);
     } finally {
       this.isCleaningStaleToms = false;

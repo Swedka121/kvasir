@@ -11,11 +11,25 @@ import {
 } from '@/network/tomQueries';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect } from 'react';
+import { Suspense, useEffect } from 'react';
 import { Progress } from '@org/ui/components/ui/progress';
 import { cn } from 'cn';
 
 export default function Page() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex h-full w-full items-center justify-center">
+          <Spinner className="size-8" />
+        </div>
+      }
+    >
+      <TomPageContent />
+    </Suspense>
+  );
+}
+
+function TomPageContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const queryClient = useQueryClient();

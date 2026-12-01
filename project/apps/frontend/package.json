@@ -3,7 +3,15 @@
   "version": "0.0.1",
   "private": true,
   "nx": {
-    "sourceRoot": "apps/frontend/src"
+    "sourceRoot": "apps/frontend/src",
+    "targets": {
+      "typecheck": {
+        "dependsOn": [
+          "^build",
+          "^typecheck"
+        ]
+      }
+    }
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
@@ -34,7 +42,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint",
+    "lint": "eslint src",
+    "typecheck": "tsc --noEmit",
     "tauri": "tauri"
   },
   "devDependencies": {

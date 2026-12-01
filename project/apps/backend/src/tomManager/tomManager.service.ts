@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { Icons } from '@org/types';
 import { ImageManagerService } from '../imageManager/imageManager.service';
 import { RuneImageSch } from '../entities/runeImage';
-import { Rune, RuneSch } from '../entities/rune';
+import { RuneSch } from '../entities/rune';
 import { RuneTextSch } from '../entities/runeText';
 import {
   RuneTestQuestion,

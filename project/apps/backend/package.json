@@ -3,8 +3,16 @@
   "version": "0.0.1",
   "private": true,
   "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit --composite false --declaration false --declarationMap false --emitDeclarationOnly false -p tsconfig.app.json"
+  },
   "nx": {
     "targets": {
+      "typecheck": {
+        "dependsOn": [
+          "^build"
+        ]
+      },
       "prune-lockfile": {
         "dependsOn": [
           "build"

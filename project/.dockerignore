@@ -1,0 +1,14 @@
+node_modules
+**/node_modules
+**/.next
+**/target
+**/out-tsc
+**/test-output
+**/coverage
+.nx
+.git
+.env*
+**/.env*
+google_service_ac.json
+**/google_service_ac.json
+*.log
