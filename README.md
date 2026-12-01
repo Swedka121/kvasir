@@ -2,7 +2,7 @@
 
 [English](./README.md) | [Українська](./README.uk.md)
 
-**From raw notes to deep understanding.** Kvasir is an EdTech study platform and desktop app developed for **The Best Computer Program 2026** competition. It turns PDFs, DOCX files, pasted text, and notes written in its editor into a structured, measurable learning cycle.
+**From raw notes to deep understanding.** Kvasir is an EdTech study platform and desktop app developed for **The Best Computer Program 2026** competition. It turns PDFs into a structured, measurable learning cycle.
 
 Kvasir addresses three common study problems: mistaking familiarity with text for real understanding, getting explanations that drift beyond the course material, and struggling to organize large notes into manageable topics. Each source becomes a **Tom** (a study collection) containing topic-based **Runes** (learning modules), with each Rune connected to the relevant passages and images from the source.
 
