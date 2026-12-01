@@ -1,7 +1,8 @@
 import {
-  Body,
   Controller,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   Post,
   ValidationPipe,
@@ -9,20 +10,29 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import {
-  Session,
-  type UserSession,
-} from '@thallesp/nestjs-better-auth';
+import { Session, type UserSession } from '@thallesp/nestjs-better-auth';
 import { TomManagerService, type TomPdfUpload } from './tomManager.service';
 import { GetRunesForTomDto } from './dto/get-runes-for-tom.dto';
+import { TomProcessingQueueService } from './tomProcessingQueue.service';
 
 @Controller('toms')
 export class TomManagerController {
-  constructor(private readonly tomManagerService: TomManagerService) {}
+  constructor(
+    private readonly tomManagerService: TomManagerService,
+    private readonly tomProcessingQueue: TomProcessingQueueService,
+  ) {}
 
   @Get()
   getMyToms(@Session() session: UserSession) {
     return this.tomManagerService.getMyToms(session.user.id);
+  }
+
+  @Get(':tomId')
+  getTom(
+    @Session() session: UserSession,
+    @Param(new ValidationPipe()) params: GetRunesForTomDto,
+  ) {
+    return this.tomManagerService.getTom(session.user.id, params.tomId);
   }
 
   @Get(':tomId/runes')
@@ -30,25 +40,18 @@ export class TomManagerController {
     @Session() session: UserSession,
     @Param(new ValidationPipe()) params: GetRunesForTomDto,
   ) {
-    return this.tomManagerService.getRunesForTom(
-      session.user.id,
-      params.tomId,
-    );
+    return this.tomManagerService.getRunesForTom(session.user.id, params.tomId);
   }
 
   @Post()
+  @HttpCode(HttpStatus.ACCEPTED)
   @UseInterceptors(
     FileInterceptor('pdf', { limits: { fileSize: 20 * 1024 * 1024 } }),
   )
   createTomFromPdf(
     @Session() session: UserSession,
-    @Body('icon') icon: string | undefined,
     @UploadedFile() pdf: TomPdfUpload | undefined,
   ) {
-    return this.tomManagerService.createTomFromPdf(
-      session.user.id,
-      icon,
-      pdf,
-    );
+    return this.tomProcessingQueue.enqueue(session.user.id, pdf);
   }
 }

@@ -5,15 +5,29 @@ import {
 } from '@nestjs/common';
 import { EntityManager } from '@mikro-orm/core';
 import { randomUUID } from 'node:crypto';
-import { basename } from 'node:path';
+import { Icons } from '@org/types';
 import { ImageManagerService } from '../imageManager/imageManager.service';
 import { RuneImageSch } from '../entities/runeImage';
 import { Rune, RuneSch } from '../entities/rune';
 import { RuneTextSch } from '../entities/runeText';
+import {
+  RuneTestQuestion,
+  RuneTestQuestionSch,
+} from '../entities/runeTestQuestion';
+import { RuneTest, RuneTestSch } from '../entities/runeTest';
 import { TomSch } from '../entities/tom';
 import { PdfParseService } from '../pdfParser/pdfParser.service';
+import {
+  TomProcessingState,
+  type TomProcessingProgress,
+  type TomProcessingProgressHandler,
+} from '../lib/tomProcessing.types';
 
 const MAX_PDF_SIZE = 20 * 1024 * 1024;
+
+type RuneTestWithQuestions = RuneTest & {
+  questions: RuneTestQuestion[];
+};
 
 export type TomPdfUpload = {
   originalname: string;
@@ -34,6 +48,15 @@ export class TomManagerService {
       { userId },
       { orderBy: { createdAt: 'DESC' } },
     );
+  }
+
+  async getTom(userId: string, tomId: string) {
+    const tom = await this.entityManager.findOne(TomSch, { id: tomId, userId });
+    if (!tom) {
+      throw new NotFoundException('Tom not found.');
+    }
+
+    return tom;
   }
 
   async getRunesForTom(userId: string, tomId: string) {
@@ -57,7 +80,7 @@ export class TomManagerService {
     });
     const imagesByRuneId = new Map<
       string,
-      Array<{ id: string; url: string }>
+      Array<{ id: string; url: string; summary: string }>
     >();
 
     for (const image of runeImages) {
@@ -65,72 +88,220 @@ export class TomManagerService {
       runeImagesForRune.push({
         id: image.id,
         url: await this.imageManager.getSignedUrl(image.imageLink),
+        summary: image.summary,
       });
       imagesByRuneId.set(image.runeId, runeImagesForRune);
     }
 
-    return runes.map(
-      (rune) =>
-        ({
-          ...rune,
-          images: imagesByRuneId.get(rune.id) ?? [],
-        }) as unknown as Rune,
+    const runeTests = await this.entityManager.find(
+      RuneTestSch,
+      { runeId: { $in: runeIds } },
+      { orderBy: { createdAt: 'DESC' } },
     );
+    const questions = runeTests.length
+      ? await this.entityManager.find(
+          RuneTestQuestionSch,
+          { runeTestId: { $in: runeTests.map((test) => test.id) } },
+          { orderBy: { createdAt: 'ASC' } },
+        )
+      : [];
+    const questionsByTestId = new Map<string, typeof questions>();
+    for (const question of questions) {
+      const testQuestions = questionsByTestId.get(question.runeTestId) ?? [];
+      testQuestions.push(question);
+      questionsByTestId.set(question.runeTestId, testQuestions);
+    }
+
+    const testsByRuneId = new Map<string, RuneTestWithQuestions[]>();
+    for (const test of runeTests) {
+      const runeTestsForRune = testsByRuneId.get(test.runeId) ?? [];
+      runeTestsForRune.push({
+        id: test.id,
+        title: test.title,
+        status: test.status,
+        errorMessage: test.errorMessage,
+        processingStage: test.processingStage,
+        processingCurrent: test.processingCurrent,
+        processingTotal: test.processingTotal,
+        processingMessage: test.processingMessage,
+        createdAt: test.createdAt,
+        updatedAt: test.updatedAt,
+        runeId: test.runeId,
+        questions: questionsByTestId.get(test.id) ?? [],
+      });
+      testsByRuneId.set(test.runeId, runeTestsForRune);
+    }
+
+    return runes.map((rune) => ({
+      ...rune,
+      images: imagesByRuneId.get(rune.id) ?? [],
+      tests: testsByRuneId.get(rune.id) ?? [],
+    }));
+  }
+
+  async createPendingTom(userId: string, originalName: string) {
+    const fileName = originalName
+      .replace(/^.*[\\/]/, '')
+      .replace(/\.pdf$/i, '')
+      .trim()
+      .slice(0, 255);
+    const now = new Date();
+    const tom = this.entityManager.create(TomSch, {
+      id: randomUUID(),
+      name: fileName || 'Processing PDF',
+      icon: Icons.FileText,
+      finished: false,
+      processingStatus: TomProcessingState.Pending,
+      processingStage: 'queued',
+      processingCurrent: 0,
+      processingTotal: 0,
+      processingMessage: 'Waiting in queue.',
+      createdAt: now,
+      updatedAt: now,
+      userId,
+    });
+
+    await this.entityManager.persist(tom);
+    await this.entityManager.flush();
+    return tom;
+  }
+
+  async startTomProcessing(userId: string, tomId: string) {
+    const updated = await this.entityManager.nativeUpdate(
+      TomSch,
+      {
+        id: tomId,
+        userId,
+        processingStatus: TomProcessingState.Pending,
+      },
+      {
+        processingStatus: TomProcessingState.Processing,
+        processingStage: 'starting',
+        processingCurrent: 0,
+        processingTotal: 0,
+        processingMessage: 'PDF processing started.',
+        updatedAt: new Date(),
+      },
+    );
+    if (!updated) {
+      throw new NotFoundException('Pending Tom not found.');
+    }
+  }
+
+  async updateTomProgress(
+    userId: string,
+    tomId: string,
+    progress: TomProcessingProgress,
+  ) {
+    const updated = await this.entityManager.nativeUpdate(
+      TomSch,
+      {
+        id: tomId,
+        userId,
+        processingStatus: TomProcessingState.Processing,
+      },
+      {
+        processingStage: progress.stage,
+        processingCurrent: progress.current,
+        processingTotal: progress.total,
+        processingMessage: progress.message,
+        updatedAt: new Date(),
+      },
+    );
+    if (!updated) {
+      throw new NotFoundException('Processing Tom not found.');
+    }
+  }
+
+  async deleteTom(userId: string, tomId: string) {
+    await this.entityManager.nativeDelete(TomSch, { id: tomId, userId });
+  }
+
+  async deleteStaleToms(
+    cutoff: Date,
+  ): Promise<Array<{ id: string; userId: string }>> {
+    const fork = this.entityManager.fork();
+
+    try {
+      const staleToms = await fork.find(
+        TomSch,
+        {
+          $or: [
+            {
+              processingStatus: TomProcessingState.Pending,
+              createdAt: { $lt: cutoff },
+            },
+            {
+              processingStatus: TomProcessingState.Processing,
+              updatedAt: { $lt: cutoff },
+            },
+          ],
+        },
+        { fields: ['id', 'userId'] },
+      );
+      const deletedToms: Array<{ id: string; userId: string }> = [];
+
+      for (const tom of staleToms) {
+        const deleted = await fork.nativeDelete(TomSch, {
+          id: tom.id,
+          userId: tom.userId,
+          $or: [
+            {
+              processingStatus: TomProcessingState.Pending,
+              createdAt: { $lt: cutoff },
+            },
+            {
+              processingStatus: TomProcessingState.Processing,
+              updatedAt: { $lt: cutoff },
+            },
+          ],
+        });
+        if (deleted) {
+          deletedToms.push({ id: tom.id, userId: tom.userId });
+        }
+      }
+
+      return deletedToms;
+    } finally {
+      fork.clear();
+    }
   }
 
   async createTomFromPdf(
     userId: string,
-    icon: string | undefined,
+    tomId: string,
     pdf: TomPdfUpload | undefined,
+    onProgress?: TomProcessingProgressHandler,
   ) {
-    if (!pdf || !Buffer.isBuffer(pdf.buffer) || pdf.buffer.length === 0) {
-      throw new BadRequestException('A non-empty PDF file is required.');
-    }
-    if (pdf.buffer.length > MAX_PDF_SIZE) {
-      throw new BadRequestException('PDF files must be 20 MB or smaller.');
-    }
-    if (!pdf.buffer.subarray(0, 1024).includes(Buffer.from('%PDF-'))) {
-      throw new BadRequestException('The uploaded file is not a valid PDF.');
-    }
+    this.validatePdfUpload(pdf);
 
-    const filename = basename(pdf.originalname.replaceAll('\\', '/'));
-    const name = filename.replace(/\.pdf$/iu, '').trim();
-    if (!name || name.length > 255) {
-      throw new BadRequestException(
-        'The PDF filename must provide a Tom name of 1 to 255 characters.',
-      );
-    }
-
-    const normalizedIcon = icon?.trim();
-    if (!normalizedIcon || normalizedIcon.length > 255) {
-      throw new BadRequestException(
-        'The Tom icon must be between 1 and 255 characters.',
-      );
-    }
-
-    const parsedPdf = await this.pdfParser.parsePdf(pdf.buffer);
+    const parsedPdf = await this.pdfParser.parsePdf(pdf.buffer, onProgress);
     if (!parsedPdf.themes.length) {
       throw new BadRequestException(
         'No themes could be extracted from the uploaded PDF.',
       );
     }
+    const name = parsedPdf.name;
+    const icon = parsedPdf.icon;
 
-    const tomId = randomUUID();
     const now = new Date();
 
     try {
       await this.entityManager.transactional(async (transaction) => {
-        transaction.persist(
-          transaction.create(TomSch, {
-            id: tomId,
-            name,
-            icon: normalizedIcon,
-            finished: false,
-            createdAt: now,
-            updatedAt: now,
-            userId,
-          }),
-        );
+        const tom = await transaction.findOne(TomSch, { id: tomId, userId });
+        if (!tom) {
+          throw new NotFoundException('Pending Tom not found.');
+        }
+        transaction.assign(tom, {
+          name,
+          icon,
+          processingStatus: TomProcessingState.Completed,
+          processingStage: 'completed',
+          processingCurrent: 1,
+          processingTotal: 1,
+          processingMessage: 'PDF processing completed.',
+          updatedAt: now,
+        });
 
         for (const theme of parsedPdf.themes) {
           const runeId = randomUUID();
@@ -161,6 +332,7 @@ export class TomManagerService {
               transaction.create(RuneImageSch, {
                 id: randomUUID(),
                 imageLink: image.storageUri,
+                summary: image.summary,
                 embedding: image.embedding,
                 runeId,
               }),
@@ -168,6 +340,7 @@ export class TomManagerService {
           );
         }
 
+        transaction.persist(tom);
         await transaction.flush();
       });
     } catch (error) {
@@ -191,11 +364,30 @@ export class TomManagerService {
     return {
       id: tomId,
       name,
-      icon: normalizedIcon,
+      icon,
       finished: false,
+      processingStatus: TomProcessingState.Completed,
+      processingStage: 'completed',
+      processingCurrent: 1,
+      processingTotal: 1,
+      processingMessage: 'PDF processing completed.',
       createdAt: now,
       updatedAt: now,
       runesCreated: parsedPdf.themes.length,
     };
+  }
+
+  validatePdfUpload(
+    pdf: TomPdfUpload | undefined,
+  ): asserts pdf is TomPdfUpload {
+    if (!pdf || !Buffer.isBuffer(pdf.buffer) || pdf.buffer.length === 0) {
+      throw new BadRequestException('A non-empty PDF file is required.');
+    }
+    if (pdf.buffer.length > MAX_PDF_SIZE) {
+      throw new BadRequestException('PDF files must be 20 MB or smaller.');
+    }
+    if (!pdf.buffer.subarray(0, 1024).includes(Buffer.from('%PDF-'))) {
+      throw new BadRequestException('The uploaded file is not a valid PDF.');
+    }
   }
 }

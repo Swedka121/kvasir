@@ -5,6 +5,7 @@ import * as Sidebar from '@org/ui/components/ui/sidebar';
 import { Button } from '@org/ui/components/ui/button';
 import { SidebarClose } from 'lucide-react';
 import { UserSidebar } from '@/components/blocks/UserSidebar';
+import { TomProcessingProvider } from '@/components/providers/TomProcessingProvider';
 
 export default function Layout({ children }: PropsWithChildren) {
   const [mobileLastState, setMobileLastState] = useState<boolean>(false);
@@ -28,33 +29,35 @@ export default function Layout({ children }: PropsWithChildren) {
   }, [mobileLastState, resizeWatcherElementRef]);
 
   return (
-    <TooltipProvider>
-      <Sidebar.SidebarProvider
-        open={isOpen}
-        onOpenChange={(open) => setOpen(open)}
-      >
-        <section
-          className="w-full h-full flex flex-row gap-2"
-          ref={resizeWatcherElementRef}
+    <TomProcessingProvider>
+      <TooltipProvider>
+        <Sidebar.SidebarProvider
+          open={isOpen}
+          onOpenChange={(open) => setOpen(open)}
         >
-          <UserSidebar />
-          <main className="flex-1 h-full p-4 flex flex-col">
-            <div className="w-full h-8 xl:hidden flex justify-end gap-2">
-              <Button
-                className={'w-8 h-8 ml-auto'}
-                variant={'secondary'}
-                onClick={() => {
-                  setMobileLastState(!isOpen);
-                  setOpen(mobileLastState);
-                }}
-              >
-                <SidebarClose />
-              </Button>
-            </div>
-            {children}
-          </main>
-        </section>
-      </Sidebar.SidebarProvider>
-    </TooltipProvider>
+          <section
+            className="w-full h-full flex flex-row gap-2"
+            ref={resizeWatcherElementRef}
+          >
+            <UserSidebar />
+            <main className="flex-1 h-full p-4 flex flex-col">
+              <div className="w-full h-8 xl:hidden flex justify-end gap-2">
+                <Button
+                  className={'w-8 h-8 ml-auto'}
+                  variant={'secondary'}
+                  onClick={() => {
+                    setMobileLastState(!isOpen);
+                    setOpen(mobileLastState);
+                  }}
+                >
+                  <SidebarClose />
+                </Button>
+              </div>
+              {children}
+            </main>
+          </section>
+        </Sidebar.SidebarProvider>
+      </TooltipProvider>
+    </TomProcessingProvider>
   );
 }

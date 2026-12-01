@@ -37,8 +37,9 @@ The Nx workspace root is this directory (`project/`). Configure the local `.env`
 - `BETTER_AUTH_SECRET` as a private secret
 - `NEXT_PUBLIC_BACKEND_URL` for the frontend's backend origin (for example, `http://localhost:4000`)
 - `GCS_BUCKET_NAME` for the private Google Cloud Storage bucket used for extracted PDF images
+- `GOOGLE_CLOUD_LOCATION` for Vertex AI (optional; defaults to `us-central1`)
 
-The backend uses Google Cloud Application Default Credentials to access that bucket. Locally, configure ADC or set `GOOGLE_APPLICATION_CREDENTIALS` to a service-account key file; do not commit credentials.
+The backend uses Google Cloud Application Default Credentials for Vertex AI and Google Cloud Storage. Enable the Vertex AI API and grant the configured identity access to use Gemini models. Locally, configure ADC or set `GOOGLE_APPLICATION_CREDENTIALS` to a service-account key file; do not commit credentials.
 
 Do not expose or commit local environment values. Install dependencies from this directory with `npm install` when needed.
 

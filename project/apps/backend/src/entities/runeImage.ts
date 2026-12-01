@@ -11,6 +11,7 @@ export const RuneImageSch = defineEntity({
   properties: {
     id: p.type('uuid').primary().defaultRaw('gen_random_uuid()'),
     imageLink: p.text().fieldName('image_link'),
+    summary: p.text().default(''),
     embedding: p
       .type(EmbeddingVectorType)
       .columnType(`vector(${EMBEDDING_DIMENSIONS})`),

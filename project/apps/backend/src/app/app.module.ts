@@ -1,16 +1,20 @@
-import { Logger, Module } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { MikroOrmModule } from '@mikro-orm/nestjs';
+import { ScheduleModule } from '@nestjs/schedule';
 import { mikroOrmConfig } from '../mikro-orm.config';
-import { AuthService } from '../lib/auth.service';
 import { AuthWrapperModule } from '../auth/auth.module';
+import { TaskQueueModule } from '../taskQueue/taskQueue.module';
+import { RuneQuestionsModule } from '../runeQuestions/runeQuestions.module';
 import { TomManagerModule } from '../tomManager/tomManager.module';
 
 @Module({
   imports: [
     MikroOrmModule.forRoot(mikroOrmConfig),
     AuthWrapperModule.register(),
+    ScheduleModule.forRoot(),
+    TaskQueueModule,
     TomManagerModule,
+    RuneQuestionsModule,
   ],
-  providers: [AuthService],
 })
 export class AppModule {}

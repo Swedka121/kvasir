@@ -1,6 +1,7 @@
 import './global.css';
 import { IBM_Plex_Sans, Raleway } from 'next/font/google';
 import { cn } from '@/lib/utils';
+import { QueryProvider } from '@/components/providers/QueryProvider';
 
 const ralewayHeading = Raleway({
   subsets: ['latin'],
@@ -32,7 +33,9 @@ export default function RootLayout({
         'dark',
       )}
     >
-      <body className="bg-background">{children}</body>
+      <body className="bg-background">
+        <QueryProvider>{children}</QueryProvider>
+      </body>
     </html>
   );
 }

@@ -2,6 +2,7 @@ import { DynamicModule, Module } from '@nestjs/common';
 import { MikroORM, RequestContext } from '@mikro-orm/core';
 import { AuthModule } from '@thallesp/nestjs-better-auth';
 import { createAuth } from '../lib/auth';
+import { AuthService } from '../lib/auth.service';
 
 @Module({})
 export class AuthWrapperModule {
@@ -21,7 +22,9 @@ export class AuthWrapperModule {
           },
         }),
       ],
-      exports: [AuthModule],
+      providers: [AuthService],
+      exports: [AuthModule, AuthService],
+      global: true,
     };
   }
 }

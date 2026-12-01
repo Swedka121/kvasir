@@ -3,6 +3,8 @@ import { betterAuthEntities } from './entities/auth';
 import { RuneSch } from './entities/rune';
 import { RuneImageSch } from './entities/runeImage';
 import { RuneTextSch } from './entities/runeText';
+import { RuneTestSch } from './entities/runeTest';
+import { RuneTestQuestionSch } from './entities/runeTestQuestion';
 import { TomSch } from './entities/tom';
 import { ReflectMetadataProvider } from '@mikro-orm/decorators/legacy';
 import { Logger } from '@nestjs/common';
@@ -42,8 +44,16 @@ const logger = new Logger('ORM');
 export const mikroOrmConfig = defineConfig({
   name: 'default',
   clientUrl,
-  debug: true,
-  entities: [...betterAuthEntities, TomSch, RuneSch, RuneImageSch, RuneTextSch],
+  debug: false,
+  entities: [
+    ...betterAuthEntities,
+    TomSch,
+    RuneSch,
+    RuneImageSch,
+    RuneTextSch,
+    RuneTestSch,
+    RuneTestQuestionSch,
+  ],
   logger: logger.log.bind(logger),
   metadataProvider: ReflectMetadataProvider,
   extensions: [Migrator],
@@ -54,7 +64,7 @@ export const mikroOrmConfig = defineConfig({
         : './migrations',
     pathTs:
       process.env.NODE_ENV == 'development'
-        ? './apps/backend/src/migrations'
+        ? './src/migrations'
         : undefined,
   },
 });

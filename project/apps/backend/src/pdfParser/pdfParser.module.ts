@@ -1,22 +1,17 @@
 import { MikroOrmModule } from '@mikro-orm/nestjs';
 import { Module } from '@nestjs/common';
-import { pipeline } from '@huggingface/transformers';
-import { EMBEDDING_PIPELINE, PdfParseService } from './pdfParser.service';
+import { AiModule } from '../ai/ai.module';
+import { PdfParseService } from './pdfParser.service';
+import { ThemeMergerService } from './themeMerger.service';
 import { ImageManagerModule } from '../imageManager/imageManager.module';
 
 @Module({
   imports: [
     MikroOrmModule.forFeature({ entities: [] }),
     ImageManagerModule,
+    AiModule,
   ],
-  providers: [
-    PdfParseService,
-    {
-      provide: EMBEDDING_PIPELINE,
-      useFactory: async () =>
-        pipeline('feature-extraction', 'onnx-community/embeddinggemma-2-ONNX'),
-    },
-  ],
+  providers: [PdfParseService, ThemeMergerService],
   exports: [PdfParseService],
 })
 export class PdfParseModule {}

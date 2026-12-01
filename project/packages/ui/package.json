@@ -25,6 +25,8 @@
     }
   },
   "dependencies": {
-    "cn": "^0.2.6"
+    "@org/types": "^0.0.1",
+    "cn": "^0.2.6",
+    "lucide-react": "^1.84.0"
   }
 }
