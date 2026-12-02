@@ -7,26 +7,20 @@ import {
 } from '@nestjs/websockets';
 import type { Server, Socket } from 'socket.io';
 import { AuthService } from '../lib/auth.service';
+import { trustedOrigins } from '../lib/trusted-origins';
 import type {
   RuneTestProcessingUpdate,
   TomProcessingUpdate,
 } from '../lib/tomProcessing.types';
 
-const TRUSTED_ORIGINS = [
-  'http://localhost:3000',
-  'http://localhost:3001',
-  'tauri://localhost',
-  'http://tauri.localhost',
-];
-
 @WebSocketGateway({
   cors: {
-    origin: TRUSTED_ORIGINS,
+    origin: trustedOrigins,
     credentials: true,
   },
   allowRequest: (request, callback) => {
     const origin = request.headers.origin;
-    callback(null, origin === undefined || TRUSTED_ORIGINS.includes(origin));
+    callback(null, origin === undefined || trustedOrigins.includes(origin));
   },
 })
 export class TomProcessingGateway

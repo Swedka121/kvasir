@@ -15,6 +15,7 @@ COPY --from=dependencies /workspace/packages/types/package.json ./packages/types
 COPY --from=dependencies /workspace/packages/types/dist ./packages/types/dist
 COPY --from=dependencies /workspace/apps/backend/dist ./apps/backend/dist
 COPY --from=dependencies /workspace/apps/backend/package.json ./apps/backend/dist/package.json
+COPY --from=dependencies /workspace/apps/backend/dist/migrations ./migrations
 
 EXPOSE 4000
 CMD ["node", "apps/backend/dist/main.js"]

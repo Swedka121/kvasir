@@ -101,6 +101,7 @@ GOOGLE_CLOUD_LOCATION=us-central1
 | `GOOGLE_APPLICATION_CREDENTIALS` | Необов'язковий шлях до файлу ключа Google service account. Якщо не задано, бібліотеки Google Cloud використовують налаштовані облікові дані ADC. Не комітьте файли ключів.                                       |
 | `GOOGLE_CLOUD_LOCATION`          | Необов'язковий регіон Vertex AI; типове значення — `us-central1`.                                                                                                                                                |
 | `GOOGLE_GEMINI_ENDPOINT`         | Необов'язкова адреса API Vertex AI; типове значення — `aiplatform.us.rep.googleapis.com`.                                                                                                                        |
+| `TRUSTED_ORIGINS`                | Необов'язковий список додаткових довірених адрес браузера через кому для HTTP, авторизації та WebSocket CORS backend. Задайте його для production-доменів.                                                       |
 
 Поточний backend звертається до Gemini через Vertex AI та використовує облікові дані Google Cloud; автентифікація за API-ключем не використовується. Змінні `GOOGLE_GEMINI_API_KEY` і `GOOGLE_GEMINI_EMAIL` можуть залишитися у старих локальних файлах `.env`, але поточний код проєкту їх не читає, і вони не потрібні.
 
@@ -139,6 +140,186 @@ bash ./start-tauri.sh
 ```
 
 Скрипт перевіряє наявність системних залежностей Linux і компонентів Rust/Tauri та за потреби може їх встановити. Для цього можуть знадобитися доступ до мережі й `sudo`.
+
+## Розгортання у production (Docker)
+
+Для власного production-розгортання рекомендується Docker Compose із PostgreSQL 18 (з pgvector) і Nginx як зворотним проксі з TLS. Залишайте PostgreSQL і backend у приватній мережі Compose; відкривайте в інтернет лише Nginx. Використовуйте HTTPS для всіх публічних адрес.
+
+### Завантаження опублікованих образів
+
+CI публікує образи backend і lending у GitHub Container Registry, коли змінюються відповідні застосунки у гілці `main` або виходить реліз. Тег `latest` відповідає `main` і релізам; релізи також отримують тег релізу, а інші збірки `main` — тег `sha-<commit>`. Для відтворюваного розгортання використовуйте конкретний тег релізу або SHA.
+
+```bash
+docker pull ghcr.io/swedka121/kvasir/backend:latest
+docker pull ghcr.io/swedka121/kvasir/lending:latest
+```
+
+Завантажте пакети Tauri з GitHub Release.
+
+### Налаштування Docker Compose
+
+Створіть `.env.production` поруч із Compose-файлом. Використовуйте надійні унікальні секрети й не комітьте цей файл:
+
+```dotenv
+POSTGRES_DB=kvasir
+POSTGRES_USER=kvasir
+# Використовуйте URL-безпечні символи або кодуйте пароль у DB_URL.
+POSTGRES_PASSWORD=replace-with-a-long-random-database-password
+BETTER_AUTH_SECRET=replace-with-a-long-random-auth-secret
+BETTER_AUTH_BASE_URL=https://auth.example.com
+TRUSTED_ORIGINS=https://auth.example.com,https://app.example.com
+GOOGLE_CLIENT_ID=your-google-oauth-client-id
+GOOGLE_CLIENT_SECRET=your-google-oauth-client-secret
+GCS_BUCKET_NAME=your-private-bucket-name
+GOOGLE_CLOUD_LOCATION=us-central1
+```
+
+`auth.example.com` нижче — публічна адреса застосунку lending і проксі API. Nginx переспрямовує `/api/` і `/socket.io/` до backend, а решту запитів — до lending. Якщо основний frontend розміщено на `app.example.com`, задайте для його збірки `NEXT_PUBLIC_BACKEND_URL` і `NEXT_PUBLIC_LENDING_URL`, як показано нижче, та додайте його адресу до `TRUSTED_ORIGINS`.
+
+Збережіть як `compose.yaml`:
+
+```yaml
+services:
+  db:
+    image: pgvector/pgvector:pg18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test:
+        ["CMD-SHELL", 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    image: ghcr.io/swedka121/kvasir/backend:${KVASIR_IMAGE_TAG:-latest}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      DB_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      BETTER_AUTH_BASE_URL: ${BETTER_AUTH_BASE_URL}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
+      TRUSTED_ORIGINS: ${TRUSTED_ORIGINS}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
+      GCS_BUCKET_NAME: ${GCS_BUCKET_NAME}
+      GOOGLE_CLOUD_LOCATION: ${GOOGLE_CLOUD_LOCATION:-us-central1}
+      # Для ключа розкоментуйте цей рядок і відповідний volume нижче.
+      # GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/google-service-account.json
+    # volumes:
+    #   - ./google-service-account.json:/run/secrets/google-service-account.json:ro
+    expose:
+      - "4000"
+
+  lending:
+    image: ghcr.io/swedka121/kvasir/lending:${KVASIR_IMAGE_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      PORT: 3001
+      HOSTNAME: 0.0.0.0
+    expose:
+      - "3001"
+
+  nginx:
+    image: nginx:stable-alpine
+    restart: unless-stopped
+    depends_on:
+      - backend
+      - lending
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+
+volumes:
+  postgres_data:
+```
+
+Збережіть як `nginx.conf`, замініть адресу на свою та отримайте TLS-сертифікат (наприклад, через Certbot на хост-машині) до запуску Nginx:
+
+```nginx
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    '' close;
+}
+
+server {
+    listen 80;
+    server_name auth.example.com;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    server_name auth.example.com;
+    client_max_body_size 25m;
+    ssl_certificate /etc/letsencrypt/live/auth.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/auth.example.com/privkey.pem;
+
+    location /api/ {
+        proxy_pass http://backend:4000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Real-IP $remote_addr;
+    }
+
+    location /socket.io/ {
+        proxy_pass http://backend:4000/socket.io/;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_set_header Host $host;
+        proxy_read_timeout 3600s;
+    }
+
+    location /reference {
+        proxy_pass http://backend:4000/reference;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location / {
+        proxy_pass http://lending:3001;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+}
+```
+
+Запустіть сервіси з каталогу, де лежать `.env.production`, `compose.yaml` і `nginx.conf`:
+
+```bash
+docker compose --env-file .env.production pull
+docker compose --env-file .env.production up -d
+docker compose --env-file .env.production logs -f backend
+```
+
+Backend застосовує міграції бази даних під час запуску. Створюйте резервні копії тому `postgres_data` і перевірте відновлення з резервної копії. Налаштуйте облікові дані Google Cloud для backend через workload identity/ADC хостингу, якщо це доступно; або змонтуйте ключ service account лише для читання та задайте `GOOGLE_APPLICATION_CREDENTIALS` шляхом до нього всередині контейнера. Надайте доступ до Vertex AI та налаштованого приватного бакета. Не відкривайте порт бази даних в інтернет.
+
+Для Google OAuth додайте `https://auth.example.com/api/auth/callback/google` як дозволену URI-адресу перенаправлення. Додайте всі публічні адреси frontend до `TRUSTED_ORIGINS` через кому, без шляхів і кінцевих слешів. Backend використовує цей список для HTTP, Better Auth і WebSocket-перевірок джерел.
+
+Щоб зібрати статичний frontend для production, задайте публічні адреси сервісів під час збірки:
+
+```bash
+NEXT_PUBLIC_BACKEND_URL=https://auth.example.com \
+NEXT_PUBLIC_LENDING_URL=https://auth.example.com \
+npx nx build @org/frontend --skipNxCache
+```
+
+Розмістіть згенерований каталог `apps/frontend/out` на frontend-хості та переконайтеся, що його адресу додано до `TRUSTED_ORIGINS`.
 
 ## Поширені команди Nx
 

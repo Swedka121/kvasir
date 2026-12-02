@@ -9,18 +9,14 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { apiReference } from '@scalar/nestjs-api-reference';
 import { AppModule } from './app/app.module';
 import { MikroORM } from '@mikro-orm/core';
+import { trustedOrigins } from './lib/trusted-origins';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
     bodyParser: false,
     cors: {
       credentials: true,
-      origin: [
-        'http://localhost:3000',
-        'http://localhost:3001',
-        'tauri://localhost',
-        'http://tauri.localhost',
-      ],
+      origin: trustedOrigins,
     },
   });
   const globalPrefix = 'api';

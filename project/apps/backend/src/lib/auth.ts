@@ -3,6 +3,7 @@ import { betterAuth } from 'better-auth';
 import { mikroOrmAdapter } from '@a77ay/better-auth-mikro-orm';
 import { Logger } from '@nestjs/common';
 import { oneTimeToken } from 'better-auth/plugins';
+import { trustedOrigins } from './trusted-origins';
 
 const logger = new Logger('Better Auth');
 
@@ -22,12 +23,7 @@ export function createAuth(orm: MikroORM) {
         clientSecret: process.env.GOOGLE_CLIENT_SECRET as string,
       },
     },
-    trustedOrigins: [
-      'http://localhost:3000',
-      'http://localhost:3001',
-      'tauri://localhost',
-      'http://tauri.localhost',
-    ],
+    trustedOrigins,
     plugins: [oneTimeToken({ expiresIn: 1, storeToken: 'hashed' })],
     logger,
   });
