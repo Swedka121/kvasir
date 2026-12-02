@@ -21,8 +21,12 @@ WORKDIR /workspace
 COPY . .
 RUN npm ci
 RUN npm run tauri --workspace=@org/frontend -- build
+RUN mkdir -p /artifacts/packages \
+  && find /workspace/apps/frontend/src-tauri/target/release/bundle -type f \
+    \( -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' \) \
+    -exec cp -t /artifacts/packages -- {} + \
+  && test -n "$(find /artifacts/packages -type f -print -quit)"
 
 FROM alpine:3.21
-COPY --from=tauri-build /workspace/apps/frontend/out /artifacts/static
-COPY --from=tauri-build /workspace/apps/frontend/src-tauri/target/release/bundle /artifacts/tauri
+COPY --from=tauri-build /artifacts/packages /artifacts/packages
 CMD ["sh"]

@@ -168,20 +168,16 @@ jobs:
 
       - name: Extract release artifacts
         run: |
-          mkdir -p release-artifacts
+          mkdir -p release-artifacts/packages
           docker create --name frontend-release apps-frontend
-          docker cp frontend-release:/artifacts/tauri release-artifacts/tauri
-          docker cp frontend-release:/artifacts/static release-artifacts/static
+          docker cp frontend-release:/artifacts/packages/. release-artifacts/packages/
           docker rm frontend-release
-          tar -czf release-artifacts/static-pages.tar.gz -C release-artifacts static
         working-directory: project
 
       - name: Upload assets to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: |
-            project/release-artifacts/tauri/**/*
-            project/release-artifacts/static-pages.tar.gz
+          files: project/release-artifacts/packages/*
 
   backend:
     needs: [affected, quality]
