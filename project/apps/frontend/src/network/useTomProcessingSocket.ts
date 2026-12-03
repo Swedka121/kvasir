@@ -4,8 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { io } from 'socket.io-client';
 import {
   getBackendUrl,
-  type RuneTestProcessingUpdate,
-  type TomProcessingUpdate,
+  type JobProcessingUpdate,
 } from './tomNetwork';
 
 export function useTomProcessingSocket() {
@@ -24,27 +23,25 @@ export function useTomProcessingSocket() {
   }, []);
   const [isReady, setIsReady] = useState(false);
   const [connectionError, setConnectionError] = useState<string | null>(null);
-  const [updates, setUpdates] = useState<
-    Record<string, TomProcessingUpdate>
-  >({});
-  const [runeTestUpdates, setRuneTestUpdates] = useState<
-    Record<string, RuneTestProcessingUpdate>
-  >({});
+  const [updates, setUpdates] = useState<Record<string, JobProcessingUpdate>>(
+    {},
+  );
 
   useEffect(() => {
     if (!backend.url) return;
 
     const socket = io(backend.url, { withCredentials: true });
-    socket.on('tom:ready', () => {
+    const handleReady = () => {
       setIsReady(true);
       setConnectionError(null);
-    });
+    };
+    socket.on('job:ready', handleReady);
     socket.on('disconnect', () => setIsReady(false));
     socket.on('connect_error', (error) => {
       setIsReady(false);
       setConnectionError(error.message);
     });
-    socket.on('tom:progress', (update: TomProcessingUpdate) => {
+    socket.on('job:progress', (update: JobProcessingUpdate) => {
       setUpdates((current) => {
         const next = { ...current };
         delete next[update.jobId];
@@ -52,17 +49,6 @@ export function useTomProcessingSocket() {
         return Object.fromEntries(Object.entries(next).slice(-10));
       });
     });
-    socket.on(
-      'rune-test:progress',
-      (update: RuneTestProcessingUpdate) => {
-        setRuneTestUpdates((current) => {
-          const next = { ...current };
-          delete next[update.testId];
-          next[update.testId] = update;
-          return Object.fromEntries(Object.entries(next).slice(-10));
-        });
-      },
-    );
 
     return () => {
       socket.disconnect();
@@ -73,6 +59,5 @@ export function useTomProcessingSocket() {
     isReady,
     connectionError: connectionError ?? backend.error,
     updates,
-    runeTestUpdates,
   };
 }

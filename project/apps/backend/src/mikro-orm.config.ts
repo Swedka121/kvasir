@@ -6,6 +6,7 @@ import { RuneTextSch } from './entities/runeText';
 import { RuneTestSch } from './entities/runeTest';
 import { RuneTestQuestionSch } from './entities/runeTestQuestion';
 import { TomSch } from './entities/tom';
+import { JobSch } from './entities/job';
 import { ReflectMetadataProvider } from '@mikro-orm/decorators/legacy';
 import { Logger } from '@nestjs/common';
 import { config as loadEnv } from 'dotenv';
@@ -47,6 +48,7 @@ export const mikroOrmConfig = defineConfig({
   debug: false,
   entities: [
     ...betterAuthEntities,
+    JobSch,
     TomSch,
     RuneSch,
     RuneImageSch,

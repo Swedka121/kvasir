@@ -8,10 +8,7 @@ import {
 import type { Server, Socket } from 'socket.io';
 import { AuthService } from '../lib/auth.service';
 import { trustedOrigins } from '../lib/trusted-origins';
-import type {
-  RuneTestProcessingUpdate,
-  TomProcessingUpdate,
-} from '../lib/tomProcessing.types';
+import { JobProcessingUpdate } from '../lib/jobProcessing.types';
 
 @WebSocketGateway({
   cors: {
@@ -23,13 +20,13 @@ import type {
     callback(null, origin === undefined || trustedOrigins.includes(origin));
   },
 })
-export class TomProcessingGateway
+export class JobsProcessingGateway
   implements OnGatewayInit, OnGatewayConnection
 {
   @WebSocketServer()
   private server!: Server;
 
-  private readonly logger = new Logger(TomProcessingGateway.name);
+  private readonly logger = new Logger(JobsProcessingGateway.name);
 
   constructor(private readonly authService: AuthService) {}
 
@@ -57,24 +54,15 @@ export class TomProcessingGateway
     }
 
     await client.join(this.getUserRoom(userId));
-    client.emit('tom:ready');
+    client.emit('job:ready');
   }
 
-  emitToUser(userId: string, update: TomProcessingUpdate): void {
-    this.server.to(this.getUserRoom(userId)).emit('tom:progress', update);
-  }
-
-  emitRuneTestProgressToUser(
-    userId: string,
-    update: RuneTestProcessingUpdate,
-  ): void {
-    this.server
-      .to(this.getUserRoom(userId))
-      .emit('rune-test:progress', update);
+  emitToUser(userId: string, update: JobProcessingUpdate): void {
+    this.server.to(this.getUserRoom(userId)).emit('job:progress', update);
   }
 
   private getUserRoom(userId: string): string {
-    return `tom-processing:${userId}`;
+    return `job:${userId}`;
   }
 
   private async authenticate(client: Socket): Promise<void> {

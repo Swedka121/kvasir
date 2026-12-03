@@ -82,11 +82,13 @@ export default function Page() {
             className="w-2/3 mt-10 flex flex-col gap-2"
             onSubmit={handleSubmit((data) => {
               mutation.mutate(data.pdf, {
-                onSuccess: async ({ tomId }) => {
+                onSuccess: async ({ tomId, jobId }) => {
                   await queryClient.invalidateQueries({
                     queryKey: tomQueryKeys.lists(),
                   });
-                  router.replace(`/app/tom?id=${encodeURIComponent(tomId)}`);
+                  router.replace(
+                    `/app/tom?id=${encodeURIComponent(tomId)}&jobId=${encodeURIComponent(jobId)}`,
+                  );
                 },
               });
             })}

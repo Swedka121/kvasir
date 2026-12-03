@@ -8,20 +8,16 @@ import { randomUUID } from 'node:crypto';
 import { Icons } from '@org/types';
 import { ImageManagerService } from '../imageManager/imageManager.service';
 import { RuneImageSch } from '../entities/runeImage';
-import { RuneSch } from '../entities/rune';
+import { Rune, RuneSch } from '../entities/rune';
 import { RuneTextSch } from '../entities/runeText';
 import {
   RuneTestQuestion,
   RuneTestQuestionSch,
 } from '../entities/runeTestQuestion';
 import { RuneTest, RuneTestSch } from '../entities/runeTest';
-import { TomSch } from '../entities/tom';
+import { Tom, TomSch } from '../entities/tom';
+import { JobSch, JobStatus } from '../entities/job';
 import { PdfParseService } from '../pdfParser/pdfParser.service';
-import {
-  TomProcessingState,
-  type TomProcessingProgress,
-  type TomProcessingProgressHandler,
-} from '../lib/tomProcessing.types';
 
 const MAX_PDF_SIZE = 20 * 1024 * 1024;
 
@@ -59,7 +55,7 @@ export class TomManagerService {
     return tom;
   }
 
-  async getRunesForTom(userId: string, tomId: string) {
+  async getRunesForTom(userId: string, tomId: string): Promise<Rune[]> {
     const tom = await this.entityManager.findOne(TomSch, { id: tomId, userId });
     if (!tom) {
       throw new NotFoundException('Tom not found.');
@@ -118,15 +114,11 @@ export class TomManagerService {
       runeTestsForRune.push({
         id: test.id,
         title: test.title,
-        status: test.status,
         errorMessage: test.errorMessage,
-        processingStage: test.processingStage,
-        processingCurrent: test.processingCurrent,
-        processingTotal: test.processingTotal,
-        processingMessage: test.processingMessage,
         createdAt: test.createdAt,
         updatedAt: test.updatedAt,
         runeId: test.runeId,
+        jobId: test.jobId,
         questions: questionsByTestId.get(test.id) ?? [],
       });
       testsByRuneId.set(test.runeId, runeTestsForRune);
@@ -139,7 +131,7 @@ export class TomManagerService {
     }));
   }
 
-  async createPendingTom(userId: string, originalName: string) {
+  async createPendingTom(userId: string, originalName: string, jobId: string) {
     const fileName = originalName
       .replace(/^.*[\\/]/, '')
       .replace(/\.pdf$/i, '')
@@ -151,66 +143,15 @@ export class TomManagerService {
       name: fileName || 'Processing PDF',
       icon: Icons.FileText,
       finished: false,
-      processingStatus: TomProcessingState.Pending,
-      processingStage: 'queued',
-      processingCurrent: 0,
-      processingTotal: 0,
-      processingMessage: 'Waiting in queue.',
       createdAt: now,
       updatedAt: now,
       userId,
+      jobId,
     });
 
     await this.entityManager.persist(tom);
     await this.entityManager.flush();
-    return tom;
-  }
-
-  async startTomProcessing(userId: string, tomId: string) {
-    const updated = await this.entityManager.nativeUpdate(
-      TomSch,
-      {
-        id: tomId,
-        userId,
-        processingStatus: TomProcessingState.Pending,
-      },
-      {
-        processingStatus: TomProcessingState.Processing,
-        processingStage: 'starting',
-        processingCurrent: 0,
-        processingTotal: 0,
-        processingMessage: 'PDF processing started.',
-        updatedAt: new Date(),
-      },
-    );
-    if (!updated) {
-      throw new NotFoundException('Pending Tom not found.');
-    }
-  }
-
-  async updateTomProgress(
-    userId: string,
-    tomId: string,
-    progress: TomProcessingProgress,
-  ) {
-    const updated = await this.entityManager.nativeUpdate(
-      TomSch,
-      {
-        id: tomId,
-        userId,
-        processingStatus: TomProcessingState.Processing,
-      },
-      {
-        processingStage: progress.stage,
-        processingCurrent: progress.current,
-        processingTotal: progress.total,
-        processingMessage: progress.message,
-        updatedAt: new Date(),
-      },
-    );
-    if (!updated) {
-      throw new NotFoundException('Processing Tom not found.');
-    }
+    return tom as unknown as Tom;
   }
 
   async deleteTom(userId: string, tomId: string) {
@@ -219,45 +160,49 @@ export class TomManagerService {
 
   async deleteStaleToms(
     cutoff: Date,
-  ): Promise<Array<{ id: string; userId: string }>> {
+  ): Promise<Array<{ id: string; userId: string; jobId: string }>> {
     const fork = this.entityManager.fork();
 
     try {
-      const staleToms = await fork.find(
-        TomSch,
+      const staleJobs = await fork.find(
+        JobSch,
         {
           $or: [
             {
-              processingStatus: TomProcessingState.Pending,
+              status: JobStatus.Pending,
               createdAt: { $lt: cutoff },
             },
             {
-              processingStatus: TomProcessingState.Processing,
+              status: JobStatus.Processing,
               updatedAt: { $lt: cutoff },
             },
           ],
         },
-        { fields: ['id', 'userId'] },
+        { fields: ['id'] },
       );
-      const deletedToms: Array<{ id: string; userId: string }> = [];
+      if (!staleJobs.length) return [];
+
+      const staleToms = await fork.find(
+        TomSch,
+        { jobId: { $in: staleJobs.map((job) => job.id) } },
+        { fields: ['id', 'userId', 'jobId'] },
+      );
+      const deletedToms: Array<{ id: string; userId: string; jobId: string }> =
+        [];
 
       for (const tom of staleToms) {
+        if (!tom.jobId) continue;
         const deleted = await fork.nativeDelete(TomSch, {
           id: tom.id,
           userId: tom.userId,
-          $or: [
-            {
-              processingStatus: TomProcessingState.Pending,
-              createdAt: { $lt: cutoff },
-            },
-            {
-              processingStatus: TomProcessingState.Processing,
-              updatedAt: { $lt: cutoff },
-            },
-          ],
+          jobId: tom.jobId,
         });
         if (deleted) {
-          deletedToms.push({ id: tom.id, userId: tom.userId });
+          deletedToms.push({
+            id: tom.id,
+            userId: tom.userId,
+            jobId: tom.jobId,
+          });
         }
       }
 
@@ -271,11 +216,10 @@ export class TomManagerService {
     userId: string,
     tomId: string,
     pdf: TomPdfUpload | undefined,
-    onProgress?: TomProcessingProgressHandler,
   ) {
     this.validatePdfUpload(pdf);
 
-    const parsedPdf = await this.pdfParser.parsePdf(pdf.buffer, onProgress);
+    const parsedPdf = await this.pdfParser.parsePdf(pdf.buffer);
     if (!parsedPdf.themes.length) {
       throw new BadRequestException(
         'No themes could be extracted from the uploaded PDF.',
@@ -295,11 +239,6 @@ export class TomManagerService {
         transaction.assign(tom, {
           name,
           icon,
-          processingStatus: TomProcessingState.Completed,
-          processingStage: 'completed',
-          processingCurrent: 1,
-          processingTotal: 1,
-          processingMessage: 'PDF processing completed.',
           updatedAt: now,
         });
 
@@ -366,11 +305,6 @@ export class TomManagerService {
       name,
       icon,
       finished: false,
-      processingStatus: TomProcessingState.Completed,
-      processingStage: 'completed',
-      processingCurrent: 1,
-      processingTotal: 1,
-      processingMessage: 'PDF processing completed.',
       createdAt: now,
       updatedAt: now,
       runesCreated: parsedPdf.themes.length,

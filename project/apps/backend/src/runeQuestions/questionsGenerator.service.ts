@@ -5,16 +5,15 @@ import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { RuneImageSch } from '../entities/runeImage';
 import { RuneSch } from '../entities/rune';
 import {
-  RuneTestQuestion,
   RuneTestQuestionSch,
   RuneTestQuestionType,
+  type RuneTestQuestionAnswer,
 } from '../entities/runeTestQuestion';
-import { RuneTest, RuneTestSch, RuneTestStatus } from '../entities/runeTest';
+import { RuneTestSch } from '../entities/runeTest';
 import { TomSch } from '../entities/tom';
 import { GenAiService } from '../ai/genAi.service';
 import { TaskQueueService } from '../taskQueue/taskQueue.service';
-import { TomProcessingGateway } from '../tomManager/tomProcessing.gateway';
-import type { RuneTestProcessingUpdate } from '../lib/tomProcessing.types';
+import { JobsProcessingService } from '../jobsProgressing/jobsProcessing.service';
 
 const MAX_GENERATED_QUESTIONS = 40;
 const RESPONSE_SCHEMA_TYPE = protos.google.cloud.aiplatform.v1.Type;
@@ -30,6 +29,36 @@ type RuneQuestionContext = {
   title: string;
   body: string;
   images: Array<{ id: string; summary: string; link: string }>;
+};
+
+type GeneratedRuneTestResult = {
+  jobId: string;
+  id: string;
+  title: string;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+type RuneTestQuestionForUser = {
+  id: string;
+  question: string;
+  type: RuneTestQuestionType;
+  answer: RuneTestQuestionAnswer;
+  open: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+  runeTestId: string;
+};
+
+type RuneTestForUser = {
+  id: string;
+  title: string;
+  errorMessage: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+  runeId: string;
+  jobId: string | null;
+  questions: RuneTestQuestionForUser[];
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -55,10 +84,13 @@ export class QuestionsGeneratorService {
     private readonly entityManager: EntityManager,
     private readonly genAiService: GenAiService,
     private readonly taskQueue: TaskQueueService,
-    private readonly processingGateway: TomProcessingGateway,
+    private readonly jobsProcessing: JobsProcessingService,
   ) {}
 
-  async generateForRune(userId: string, runeId: string) {
+  async generateForRune(
+    userId: string,
+    runeId: string,
+  ): Promise<GeneratedRuneTestResult> {
     const rune = await this.entityManager.findOne(RuneSch, { id: runeId });
     if (!rune) {
       throw new NotFoundException('Rune not found.');
@@ -74,21 +106,30 @@ export class QuestionsGeneratorService {
 
     const runeImages = await this.entityManager.find(RuneImageSch, { runeId });
     const now = new Date();
+    const testId = randomUUID();
+    const jobId = await this.jobsProcessing.createJob(userId);
     const test = this.entityManager.create(RuneTestSch, {
-      id: randomUUID(),
+      id: testId,
       title: `${rune.title} test`,
-      status: RuneTestStatus.Pending,
       errorMessage: null,
-      processingStage: 'queued',
-      processingCurrent: 0,
-      processingTotal: 1,
-      processingMessage: 'Waiting in processing queue.',
       createdAt: now,
       updatedAt: now,
       runeId,
+      jobId,
     });
-    await this.entityManager.persist(test);
-    await this.entityManager.flush();
+    try {
+      await this.entityManager.persist(test);
+      await this.entityManager.flush();
+    } catch (error) {
+      this.jobsProcessing.runInJob(userId, jobId, () =>
+        this.jobsProcessing.dispatchEvent({
+          type: 'error',
+          stage: 'failed',
+          message: 'Could not create the rune test record.',
+        }),
+      );
+      throw error;
+    }
 
     const context: RuneQuestionContext = {
       title: rune.title,
@@ -100,36 +141,41 @@ export class QuestionsGeneratorService {
       })),
     };
 
-    this.emitProgress(userId, {
-      jobId: test.id,
-      testId: test.id,
-      runeId,
-      status: 'queued',
-      stage: 'queued',
-      current: 0,
-      total: 1,
-      message: 'Waiting in processing queue.',
-    });
+    this.jobsProcessing.runInJob(userId, jobId, () =>
+      this.jobsProcessing.dispatchEvent({
+        type: 'queued',
+        stage: 'queued',
+        current: 0,
+        total: 1,
+        message: 'Waiting in processing queue.',
+      }),
+    );
 
     void this.taskQueue
       .run(() =>
-        this.generateAndSaveQuestions(userId, test.id, runeId, context),
+        this.jobsProcessing.runInJob(userId, jobId, () =>
+          this.generateAndSaveQuestions(test.id, runeId, context),
+        ),
       )
       .catch((error: unknown) =>
-        this.markTestFailed(userId, test.id, runeId, error),
+        this.jobsProcessing.runInJob(userId, jobId, () =>
+          this.markTestFailed(test.id, runeId, error),
+        ),
       );
 
     return {
-      jobId: test.id,
+      jobId,
       id: test.id,
       title: test.title,
-      status: test.status,
       createdAt: test.createdAt,
       updatedAt: test.updatedAt,
     };
   }
 
-  async getTestForUser(userId: string, testId: string) {
+  async getTestForUser(
+    userId: string,
+    testId: string,
+  ): Promise<RuneTestForUser> {
     const test = await this.entityManager.findOne(RuneTestSch, { id: testId });
     if (!test) {
       throw new NotFoundException('Rune test not found.');
@@ -156,39 +202,26 @@ export class QuestionsGeneratorService {
       { orderBy: { createdAt: 'ASC' } },
     );
 
-    return { ...test, questions } as unknown as {
-      test: RuneTest;
-      question: RuneTestQuestion[];
+    return {
+      id: test.id,
+      title: test.title,
+      errorMessage: test.errorMessage ?? null,
+      createdAt: test.createdAt,
+      updatedAt: test.updatedAt,
+      runeId: test.runeId,
+      jobId: test.jobId ?? null,
+      questions,
     };
   }
 
   private async generateAndSaveQuestions(
-    userId: string,
     testId: string,
     runeId: string,
     context: RuneQuestionContext,
   ): Promise<void> {
     const startMessage = 'Generating questions from rune content.';
-    const updated = await this.entityManager.nativeUpdate(
-      RuneTestSch,
-      { id: testId, status: RuneTestStatus.Pending },
-      {
-        status: RuneTestStatus.Processing,
-        processingStage: 'generating_questions',
-        processingCurrent: 0,
-        processingTotal: 1,
-        processingMessage: startMessage,
-        updatedAt: new Date(),
-      },
-    );
-    if (!updated) {
-      throw new Error('Pending rune test was not found.');
-    }
-    this.emitProgress(userId, {
-      jobId: testId,
-      testId,
-      runeId,
-      status: 'processing',
+    this.jobsProcessing.dispatchEvent({
+      type: 'process',
       stage: 'generating_questions',
       current: 0,
       total: 1,
@@ -268,25 +301,8 @@ export class QuestionsGeneratorService {
     }
 
     const savingMessage = `Saving ${generatedQuestions.length} questions.`;
-    const savingUpdated = await this.entityManager.nativeUpdate(
-      RuneTestSch,
-      { id: testId, status: RuneTestStatus.Processing },
-      {
-        processingStage: 'saving_questions',
-        processingCurrent: 0,
-        processingTotal: generatedQuestions.length,
-        processingMessage: savingMessage,
-        updatedAt: new Date(),
-      },
-    );
-    if (!savingUpdated) {
-      throw new Error('Processing rune test was not found.');
-    }
-    this.emitProgress(userId, {
-      jobId: testId,
-      testId,
-      runeId,
-      status: 'processing',
+    this.jobsProcessing.dispatchEvent({
+      type: 'process',
       stage: 'saving_questions',
       current: 0,
       total: generatedQuestions.length,
@@ -296,7 +312,7 @@ export class QuestionsGeneratorService {
     const now = new Date();
     await this.entityManager.transactional(async (transaction) => {
       const test = await transaction.findOne(RuneTestSch, { id: testId });
-      if (!test || test.status !== RuneTestStatus.Processing) {
+      if (!test) {
         throw new Error('Processing rune test was not found.');
       }
 
@@ -329,23 +345,15 @@ export class QuestionsGeneratorService {
         ),
       );
       transaction.assign(test, {
-        status: RuneTestStatus.Completed,
         errorMessage: null,
-        processingStage: 'completed',
-        processingCurrent: generatedQuestions.length,
-        processingTotal: generatedQuestions.length,
-        processingMessage: 'Question generation completed.',
         updatedAt: now,
       });
       transaction.persist(test);
       await transaction.flush();
     });
 
-    this.emitProgress(userId, {
-      jobId: testId,
-      testId,
-      runeId,
-      status: 'completed',
+    this.jobsProcessing.dispatchEvent({
+      type: 'complete',
       stage: 'completed',
       current: generatedQuestions.length,
       total: generatedQuestions.length,
@@ -424,12 +432,7 @@ export class QuestionsGeneratorService {
     return parsed;
   }
 
-  private async markTestFailed(
-    userId: string,
-    testId: string,
-    runeId: string,
-    error: unknown,
-  ): Promise<void> {
+  private markTestFailed(testId: string, runeId: string, error: unknown): void {
     const message =
       error instanceof Error
         ? error.message
@@ -438,63 +441,12 @@ export class QuestionsGeneratorService {
       `Rune question generation failed (testId=${testId}): ${message}`,
     );
 
-    let updated = false;
-    let persistenceFailed = false;
-    try {
-      updated = Boolean(
-        await this.entityManager.nativeUpdate(
-          RuneTestSch,
-          {
-            id: testId,
-            status: {
-              $in: [RuneTestStatus.Pending, RuneTestStatus.Processing],
-            },
-          },
-          {
-            status: RuneTestStatus.Failed,
-            errorMessage: message.slice(0, 1000),
-            processingStage: 'failed',
-            processingMessage: message.slice(0, 1000),
-            updatedAt: new Date(),
-          },
-        ),
-      );
-    } catch (updateError) {
-      persistenceFailed = true;
-      this.logger.error(
-        `Could not persist failed RuneTest status (testId=${testId}): ${
-          updateError instanceof Error
-            ? updateError.message
-            : 'Unknown database error.'
-        }`,
-      );
-    }
-
-    if (!updated && !persistenceFailed) return;
-
-    try {
-      this.emitProgress(userId, {
-        jobId: testId,
-        testId,
-        runeId,
-        status: 'failed',
-        stage: 'failed',
-        current: 0,
-        total: 1,
-        message: message.slice(0, 300),
-      });
-    } catch (emitError) {
-      this.logger.error(
-        `Could not emit failed RuneTest progress (testId=${testId}): ${
-          emitError instanceof Error
-            ? emitError.message
-            : 'Unknown WebSocket error.'
-        }`,
-      );
-    }
-  }
-
-  private emitProgress(userId: string, update: RuneTestProcessingUpdate): void {
-    this.processingGateway.emitRuneTestProgressToUser(userId, update);
+    this.jobsProcessing.dispatchEvent({
+      type: 'error',
+      stage: 'failed',
+      current: 0,
+      total: 1,
+      message: message.slice(0, 300),
+    });
   }
 }

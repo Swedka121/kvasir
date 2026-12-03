@@ -9,9 +9,9 @@ import {
   type ThemeMergeCandidate,
 } from './themeMerger.service';
 import { ImageManagerService } from '../imageManager/imageManager.service';
-import type { TomProcessingProgressHandler } from '../lib/tomProcessing.types';
 import { EmbeddingService } from '../ai/embedding.service';
 import { GenAiService } from '../ai/genAi.service';
+import { JobsProcessingService } from '../jobsProgressing/jobsProcessing.service';
 import {
   TASK_QUEUE_CONCURRENCY,
   TASK_QUEUE_MAX_PENDING,
@@ -152,12 +152,10 @@ export class PdfParseService {
     private readonly imageManager: ImageManagerService,
     private readonly themeMerger: ThemeMergerService,
     private readonly taskQueue: TaskQueueService,
+    private readonly jobsProcessing: JobsProcessingService,
   ) {}
 
-  async parsePdf(
-    buffer_pdf: Buffer,
-    onProgress?: TomProcessingProgressHandler,
-  ) {
+  async parsePdf(buffer_pdf: Buffer) {
     const parser = new PDFParse({ data: buffer_pdf });
     const documentId = randomUUID();
     const startedAt = Date.now();
@@ -195,7 +193,8 @@ export class PdfParseService {
       const sourceImages: SourceImage[] = [];
       let processedImageCount = 0;
 
-      await onProgress?.({
+      this.jobsProcessing.dispatchEvent({
+        type: 'process',
         stage: 'embedding_images',
         current: 0,
         total: imageCount,
@@ -211,7 +210,8 @@ export class PdfParseService {
           );
           let stage: 'summary' | 'embedding' = 'summary';
           try {
-            await onProgress?.({
+            this.jobsProcessing.dispatchEvent({
+              type: 'process',
               stage: 'embedding_images',
               current: processedImageCount,
               total: imageCount,
@@ -245,7 +245,6 @@ export class PdfParseService {
         textResult.pages,
         sourceImages,
         documentId,
-        onProgress,
       );
       this.logger.log(
         `Validated PDF extraction (documentId=${documentId}, themes=${extraction.themes.length}).`,
@@ -257,14 +256,16 @@ export class PdfParseService {
       }
 
       const themesWithImageIds: ThemeMergeCandidate[] = [];
-      await onProgress?.({
+      this.jobsProcessing.dispatchEvent({
+        type: 'process',
         stage: 'embedding_themes',
         current: 0,
         total: extraction.themes.length,
         message: 'Preparing extracted themes.',
       });
       for (const [index, candidate] of extraction.themes.entries()) {
-        await onProgress?.({
+        this.jobsProcessing.dispatchEvent({
+          type: 'process',
           stage: 'embedding_themes',
           current: index + 1,
           total: extraction.themes.length,
@@ -324,7 +325,8 @@ export class PdfParseService {
       this.logger.log(
         `Saving referenced images (documentId=${documentId}, images=${referencedImageIds.size}).`,
       );
-      await onProgress?.({
+      this.jobsProcessing.dispatchEvent({
+        type: 'process',
         stage: 'saving_images',
         current: 0,
         total: referencedImageIds.size,
@@ -356,7 +358,8 @@ export class PdfParseService {
           );
         }
         savedImageProgress += 1;
-        await onProgress?.({
+        this.jobsProcessing.dispatchEvent({
+          type: 'process',
           stage: 'saving_images',
           current: savedImageProgress,
           total: referencedImageIds.size,
@@ -417,7 +420,6 @@ export class PdfParseService {
     pages: PdfPage[],
     images: SourceImage[],
     documentId: string,
-    onProgress?: TomProcessingProgressHandler,
   ): Promise<PdfExtraction> {
     const chunks = this.createExtractionChunks(pages, images);
     if (!chunks.length) {
@@ -427,7 +429,8 @@ export class PdfParseService {
     this.logger.log(
       `Split PDF for extraction (documentId=${documentId}, chunks=${chunks.length}, maxChunkCharacters=${MAX_EXTRACTION_CHUNK_CHARACTERS}, queueCapacity=${TASK_QUEUE_MAX_PENDING}, concurrency=${TASK_QUEUE_CONCURRENCY}).`,
     );
-    await onProgress?.({
+    this.jobsProcessing.dispatchEvent({
+      type: 'process',
       stage: 'extracting_chunks',
       current: 0,
       total: chunks.length,
@@ -463,7 +466,8 @@ export class PdfParseService {
             );
           } finally {
             completedChunks += 1;
-            await onProgress?.({
+            this.jobsProcessing.dispatchEvent({
+              type: 'process',
               stage: 'extracting_chunks',
               current: completedChunks,
               total: chunks.length,

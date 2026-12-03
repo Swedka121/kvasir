@@ -271,6 +271,233 @@
       "comment": null
     },
     {
+      "name": "job",
+      "schema": "public",
+      "columns": {
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamptz(6)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "error_message": {
+          "name": "error_message",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": true,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "gen_random_uuid()",
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
+        "processing_current": {
+          "name": "processing_current",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
+        "processing_message": {
+          "name": "processing_message",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
+        "processing_stage": {
+          "name": "processing_stage",
+          "type": "varchar(255)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 255,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "string"
+        },
+        "processing_total": {
+          "name": "processing_total",
+          "type": "int",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "'pending'",
+          "comment": null,
+          "collation": null,
+          "enumItems": [
+            "pending",
+            "processing",
+            "completed",
+            "failed"
+          ],
+          "mappedType": "enum"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamptz(6)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "user_id_id": {
+          "name": "user_id_id",
+          "type": "varchar(255)",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": 255,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "string"
+        }
+      },
+      "indexes": [
+        {
+          "columnNames": [
+            "id"
+          ],
+          "composite": false,
+          "constraint": true,
+          "keyName": "job_pkey",
+          "primary": true,
+          "unique": true
+        },
+        {
+          "columnNames": [
+            "user_id_id"
+          ],
+          "composite": false,
+          "constraint": false,
+          "keyName": "job_user_id_id_index",
+          "primary": false,
+          "unique": false
+        }
+      ],
+      "checks": [
+        {
+          "name": "job_status_check",
+          "expression": "\"status\" in ('pending', 'processing', 'completed', 'failed')",
+          "definition": "check (\"status\" in ('pending', 'processing', 'completed', 'failed'))",
+          "columnName": "status"
+        }
+      ],
+      "triggers": [],
+      "foreignKeys": {
+        "job_user_id_id_foreign": {
+          "columnNames": [
+            "user_id_id"
+          ],
+          "constraintName": "job_user_id_id_foreign",
+          "localTableName": "public.job",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.user",
+          "deleteRule": "cascade"
+        }
+      },
+      "comment": null
+    },
+    {
       "name": "rune",
       "schema": "public",
       "columns": {
@@ -619,14 +846,14 @@
           "enumItems": [],
           "mappedType": "uuid"
         },
-        "processing_current": {
-          "name": "processing_current",
-          "type": "int",
+        "job_id_id": {
+          "name": "job_id_id",
+          "type": "uuid",
           "unsigned": false,
           "autoincrement": false,
           "primary": false,
           "nullable": true,
-          "unique": false,
+          "unique": true,
           "length": null,
           "precision": null,
           "scale": null,
@@ -634,58 +861,7 @@
           "comment": null,
           "collation": null,
           "enumItems": [],
-          "mappedType": "integer"
-        },
-        "processing_message": {
-          "name": "processing_message",
-          "type": "text",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": true,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "text"
-        },
-        "processing_stage": {
-          "name": "processing_stage",
-          "type": "varchar(255)",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": true,
-          "unique": false,
-          "length": 255,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "string"
-        },
-        "processing_total": {
-          "name": "processing_total",
-          "type": "int",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": true,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "integer"
+          "mappedType": "uuid"
         },
         "rune_id_id": {
           "name": "rune_id_id",
@@ -703,28 +879,6 @@
           "collation": null,
           "enumItems": [],
           "mappedType": "uuid"
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": "'pending'",
-          "comment": null,
-          "collation": null,
-          "enumItems": [
-            "pending",
-            "processing",
-            "completed",
-            "failed"
-          ],
-          "mappedType": "enum"
         },
         "title": {
           "name": "title",
@@ -764,6 +918,16 @@
       "indexes": [
         {
           "columnNames": [
+            "job_id_id"
+          ],
+          "composite": false,
+          "constraint": true,
+          "keyName": "rune_test_job_id_id_unique",
+          "primary": false,
+          "unique": true
+        },
+        {
+          "columnNames": [
             "id"
           ],
           "composite": false,
@@ -783,16 +947,21 @@
           "unique": false
         }
       ],
-      "checks": [
-        {
-          "name": "rune_test_status_check",
-          "expression": "\"status\" in ('pending', 'processing', 'completed', 'failed')",
-          "definition": "check (\"status\" in ('pending', 'processing', 'completed', 'failed'))",
-          "columnName": "status"
-        }
-      ],
+      "checks": [],
       "triggers": [],
       "foreignKeys": {
+        "rune_test_job_id_id_foreign": {
+          "columnNames": [
+            "job_id_id"
+          ],
+          "constraintName": "rune_test_job_id_id_foreign",
+          "localTableName": "public.rune_test",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.job",
+          "deleteRule": "set null"
+        },
         "rune_test_rune_id_id_foreign": {
           "columnNames": [
             "rune_id_id"
@@ -1406,6 +1575,23 @@
           "enumItems": [],
           "mappedType": "uuid"
         },
+        "job_id_id": {
+          "name": "job_id_id",
+          "type": "uuid",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": true,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "collation": null,
+          "enumItems": [],
+          "mappedType": "uuid"
+        },
         "name": {
           "name": "name",
           "type": "varchar(255)",
@@ -1422,95 +1608,6 @@
           "collation": null,
           "enumItems": [],
           "mappedType": "string"
-        },
-        "processing_current": {
-          "name": "processing_current",
-          "type": "int",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": true,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "integer"
-        },
-        "processing_message": {
-          "name": "processing_message",
-          "type": "text",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": true,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "text"
-        },
-        "processing_stage": {
-          "name": "processing_stage",
-          "type": "varchar(255)",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": true,
-          "unique": false,
-          "length": 255,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "string"
-        },
-        "processing_status": {
-          "name": "processing_status",
-          "type": "text",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": "'pending'",
-          "comment": null,
-          "collation": null,
-          "enumItems": [
-            "pending",
-            "processing",
-            "completed"
-          ],
-          "mappedType": "enum"
-        },
-        "processing_total": {
-          "name": "processing_total",
-          "type": "int",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": true,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "collation": null,
-          "enumItems": [],
-          "mappedType": "integer"
         },
         "updated_at": {
           "name": "updated_at",
@@ -1550,6 +1647,16 @@
       "indexes": [
         {
           "columnNames": [
+            "job_id_id"
+          ],
+          "composite": false,
+          "constraint": true,
+          "keyName": "tom_job_id_id_unique",
+          "primary": false,
+          "unique": true
+        },
+        {
+          "columnNames": [
             "id"
           ],
           "composite": false,
@@ -1575,16 +1682,22 @@
           "expression": "\"icon\" in ('activity', 'alert-circle', 'arrow-down', 'arrow-left', 'arrow-right', 'arrow-up', 'bell', 'bookmark', 'calendar', 'check', 'chevron-down', 'chevron-left', 'chevron-right', 'chevron-up', 'circle-help', 'clock', 'download', 'file', 'file-text', 'home', 'info', 'log-out', 'menu', 'plus', 'search', 'settings', 'trash-2', 'upload', 'user', 'x')",
           "definition": "check (\"icon\" in ('activity', 'alert-circle', 'arrow-down', 'arrow-left', 'arrow-right', 'arrow-up', 'bell', 'bookmark', 'calendar', 'check', 'chevron-down', 'chevron-left', 'chevron-right', 'chevron-up', 'circle-help', 'clock', 'download', 'file', 'file-text', 'home', 'info', 'log-out', 'menu', 'plus', 'search', 'settings', 'trash-2', 'upload', 'user', 'x'))",
           "columnName": "icon"
-        },
-        {
-          "name": "tom_processing_status_check",
-          "expression": "\"processing_status\" in ('pending', 'processing', 'completed')",
-          "definition": "check (\"processing_status\" in ('pending', 'processing', 'completed'))",
-          "columnName": "processing_status"
         }
       ],
       "triggers": [],
       "foreignKeys": {
+        "tom_job_id_id_foreign": {
+          "columnNames": [
+            "job_id_id"
+          ],
+          "constraintName": "tom_job_id_id_foreign",
+          "localTableName": "public.tom",
+          "referencedColumnNames": [
+            "id"
+          ],
+          "referencedTableName": "public.job",
+          "deleteRule": "set null"
+        },
         "tom_user_id_id_foreign": {
           "columnNames": [
             "user_id_id"

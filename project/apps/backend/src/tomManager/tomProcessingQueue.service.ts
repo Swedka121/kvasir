@@ -4,12 +4,8 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import type {
-  TomProcessingProgress,
-  TomProcessingUpdate,
-} from '../lib/tomProcessing.types';
+import { JobsProcessingService } from '../jobsProgressing/jobsProcessing.service';
 import { TomManagerService, type TomPdfUpload } from './tomManager.service';
-import { TomProcessingGateway } from './tomProcessing.gateway';
 
 type TomProcessingJob = {
   id: string;
@@ -32,7 +28,7 @@ export class TomProcessingQueueService {
 
   constructor(
     private readonly tomManagerService: TomManagerService,
-    private readonly gateway: TomProcessingGateway,
+    private readonly jobsProcessing: JobsProcessingService,
   ) {}
 
   async enqueue(
@@ -52,30 +48,44 @@ export class TomProcessingQueueService {
     }
 
     this.reservedJobCount += 1;
-    let tomId: string;
+    let created: { jobId: string; tomId: string };
+    let createdJobId: string | undefined;
     try {
+      createdJobId = await this.jobsProcessing.createJob(userId);
       const tom = await this.tomManagerService.createPendingTom(
         userId,
         pdf.originalname,
+        createdJobId,
       );
-      tomId = tom.id;
+      created = { jobId: createdJobId, tomId: tom.id };
     } catch (error) {
+      if (createdJobId) {
+        this.jobsProcessing.runInJob(userId, createdJobId, () =>
+          this.jobsProcessing.dispatchEvent({
+            type: 'error',
+            stage: 'failed',
+            message: 'Could not create the Tom processing record.',
+          }),
+        );
+      }
       this.reservedJobCount -= 1;
       throw error;
     }
     this.reservedJobCount -= 1;
 
-    const jobId = tomId;
-    this.pendingJobs.push({ id: jobId, userId, tomId, pdf });
-    this.emit(userId, {
-      jobId,
-      tomId,
-      status: 'queued',
-      stage: 'queued',
-      message: `Waiting in queue (position ${this.pendingJobs.length}).`,
-    });
+    const { jobId: queuedJobId, tomId } = created;
+    this.pendingJobs.push({ id: queuedJobId, userId, tomId, pdf });
+    this.jobsProcessing.runInJob(userId, queuedJobId, () =>
+      this.jobsProcessing.dispatchEvent({
+        type: 'queued',
+        stage: 'queued',
+        current: 0,
+        total: 0,
+        message: `Waiting in queue (position ${this.pendingJobs.length}).`,
+      }),
+    );
     void this.processQueue();
-    return { jobId, tomId };
+    return { jobId: queuedJobId, tomId };
   }
 
   private async processQueue(): Promise<void> {
@@ -89,61 +99,58 @@ export class TomProcessingQueueService {
 
         this.activeJobId = job.id;
         try {
-          await this.tomManagerService.startTomProcessing(
+          await this.jobsProcessing.runInJob(
             job.userId,
-            job.tomId,
-          );
-          this.emit(job.userId, {
-            jobId: job.id,
-            tomId: job.tomId,
-            status: 'processing',
-            stage: 'starting',
-            message: 'PDF processing started.',
-          });
-          const tom = await this.tomManagerService.createTomFromPdf(
-            job.userId,
-            job.tomId,
-            job.pdf,
-            async (progress) => {
-              await this.tomManagerService.updateTomProgress(
-                job.userId,
-                job.tomId,
-                progress,
-              );
-              this.emitProgress(job.userId, job.id, job.tomId, progress);
+            job.id,
+            async () => {
+              try {
+                this.jobsProcessing.dispatchEvent({
+                  type: 'process',
+                  stage: 'starting',
+                  current: 0,
+                  total: 0,
+                  message: 'PDF processing started.',
+                });
+                await this.tomManagerService.createTomFromPdf(
+                  job.userId,
+                  job.tomId,
+                  job.pdf,
+                );
+                this.jobsProcessing.dispatchEvent({
+                  type: 'complete',
+                  stage: 'completed',
+                  current: 1,
+                  total: 1,
+                  message: 'PDF processing completed.',
+                });
+              } catch (error) {
+                const errorMessage =
+                  error instanceof Error ? error.message : 'Unknown error';
+                this.logger.error(
+                  `PDF processing job failed (jobId=${job.id}): ${errorMessage}`,
+                );
+                try {
+                  await this.tomManagerService.deleteTom(
+                    job.userId,
+                    job.tomId,
+                  );
+                } catch (cleanupError) {
+                  this.logger.error(
+                    `Failed to delete failed Tom (tomId=${job.tomId}): ${
+                      cleanupError instanceof Error
+                        ? cleanupError.message
+                        : 'Unknown error'
+                    }`,
+                  );
+                }
+                this.jobsProcessing.dispatchEvent({
+                  type: 'error',
+                  stage: 'failed',
+                  message: errorMessage.slice(0, 300),
+                });
+              }
             },
           );
-          this.emit(job.userId, {
-            jobId: job.id,
-            tomId: tom.id,
-            status: 'completed',
-            stage: 'completed',
-            message: 'PDF processing completed.',
-          });
-        } catch (error) {
-          const errorMessage =
-            error instanceof Error ? error.message : 'Unknown error';
-          this.logger.error(
-            `PDF processing job failed (jobId=${job.id}): ${errorMessage}`,
-          );
-          try {
-            await this.tomManagerService.deleteTom(job.userId, job.tomId);
-          } catch (cleanupError) {
-            this.logger.error(
-              `Failed to delete failed Tom (tomId=${job.tomId}): ${
-                cleanupError instanceof Error
-                  ? cleanupError.message
-                  : 'Unknown error'
-              }`,
-            );
-          }
-          this.emit(job.userId, {
-            jobId: job.id,
-            tomId: job.tomId,
-            status: 'failed',
-            stage: 'failed',
-            message: errorMessage.slice(0, 300),
-          });
         } finally {
           this.activeJobId = null;
         }
@@ -154,20 +161,6 @@ export class TomProcessingQueueService {
         void this.processQueue();
       }
     }
-  }
-
-  private emitProgress(
-    userId: string,
-    jobId: string,
-    tomId: string,
-    progress: TomProcessingProgress,
-  ): void {
-    this.emit(userId, {
-      jobId,
-      tomId,
-      status: 'processing',
-      ...progress,
-    });
   }
 
   @Cron(CronExpression.EVERY_MINUTE)
@@ -184,13 +177,13 @@ export class TomProcessingQueueService {
         );
         if (queuedIndex !== -1) this.pendingJobs.splice(queuedIndex, 1);
 
-        this.emit(tom.userId, {
-          jobId: tom.id,
-          tomId: tom.id,
-          status: 'failed',
-          stage: 'failed',
-          message: 'Tom processing timed out and the Tom was removed.',
-        });
+        this.jobsProcessing.runInJob(tom.userId, tom.jobId, () =>
+          this.jobsProcessing.dispatchEvent({
+            type: 'error',
+            stage: 'failed',
+            message: 'Tom processing timed out and the Tom was removed.',
+          }),
+        );
       }
 
       if (staleToms.length) {
@@ -204,9 +197,5 @@ export class TomProcessingQueueService {
     } finally {
       this.isCleaningStaleToms = false;
     }
-  }
-
-  private emit(userId: string, update: TomProcessingUpdate): void {
-    this.gateway.emitToUser(userId, update);
   }
 }

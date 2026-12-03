@@ -6,11 +6,7 @@ export type Tom = {
   name: string;
   icon: Icons;
   finished: boolean;
-  processingStatus: 'pending' | 'processing' | 'completed';
-  processingStage: TomProcessingStage | null;
-  processingCurrent: number | null;
-  processingTotal: number | null;
-  processingMessage: string | null;
+  jobId: string | null;
   createdAt: string;
   updatedAt: string;
   userId: string;
@@ -31,12 +27,8 @@ export type TomRune = {
 export type RuneTest = {
   id: string;
   title: string;
-  status: 'pending' | 'processing' | 'completed' | 'failed';
   errorMessage: string | null;
-  processingStage: string | null;
-  processingCurrent: number | null;
-  processingTotal: number | null;
-  processingMessage: string | null;
+  jobId: string | null;
   createdAt: string;
   updatedAt: string;
   runeId: string;
@@ -65,41 +57,19 @@ export type TomProcessingJob = {
   tomId: string;
 };
 
-export type TomProcessingStage =
-  | 'queued'
-  | 'starting'
-  | 'embedding_images'
-  | 'extracting_chunks'
-  | 'embedding_themes'
-  | 'saving_images'
-  | 'completed'
-  | 'failed';
-
-export type TomProcessingUpdate = {
+export type JobProcessingUpdate = {
   jobId: string;
-  tomId?: string;
-  status: 'queued' | 'processing' | 'completed' | 'failed';
-  stage: TomProcessingStage;
+  status: 'pending' | 'processing' | 'completed' | 'failed';
+  stage: string;
+  message: string;
   current?: number;
   total?: number;
-  message: string;
 };
 
-export type RuneTestProcessingUpdate = {
-  jobId: string;
-  testId: string;
-  runeId: string;
-  status: 'queued' | 'processing' | 'completed' | 'failed';
-  stage:
-    | 'queued'
-    | 'starting'
-    | 'generating_questions'
-    | 'saving_questions'
-    | 'completed'
-    | 'failed';
-  current: number;
-  total: number;
-  message: string;
+export type Job = JobProcessingUpdate & {
+  errorMessage: string | null;
+  createdAt: string;
+  updatedAt: string;
 };
 
 export function getBackendUrl() {
@@ -113,6 +83,10 @@ export function getBackendUrl() {
 
 function getTomsUrl() {
   return `${getBackendUrl()}/api/toms`;
+}
+
+function getJobsUrl() {
+  return `${getBackendUrl()}/api/jobs`;
 }
 
 function getApiErrorMessage(data: unknown): string | undefined {
@@ -134,14 +108,14 @@ function getApiErrorMessage(data: unknown): string | undefined {
   return undefined;
 }
 
-async function requestJson<T>(
-  path = '',
+async function requestJsonFrom<T>(
+  url: string,
   config?: AxiosRequestConfig,
 ): Promise<T> {
   try {
     const response = await axios.request<T>({
       ...config,
-      url: `${getTomsUrl()}${path}`,
+      url,
       withCredentials: true,
     });
 
@@ -156,6 +130,10 @@ async function requestJson<T>(
   }
 }
 
+function requestJson<T>(path = '', config?: AxiosRequestConfig) {
+  return requestJsonFrom<T>(`${getTomsUrl()}${path}`, config);
+}
+
 export function getToms() {
   return requestJson<Tom[]>();
 }
@@ -166,6 +144,12 @@ export function getTom(tomId: string) {
 
 export function getTomRunes(tomId: string) {
   return requestJson<TomRune[]>(`/${encodeURIComponent(tomId)}/runes`);
+}
+
+export function getJob(jobId: string) {
+  return requestJsonFrom<Job>(
+    `${getJobsUrl()}/${encodeURIComponent(jobId)}`,
+  );
 }
 
 export function createTomFromPdf(pdf: File) {

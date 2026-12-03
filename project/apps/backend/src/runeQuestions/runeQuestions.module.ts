@@ -6,8 +6,9 @@ import { RuneSch } from '../entities/rune';
 import { RuneTestQuestionSch } from '../entities/runeTestQuestion';
 import { RuneTestSch } from '../entities/runeTest';
 import { TomSch } from '../entities/tom';
+import { JobSch } from '../entities/job';
+import { JobsProcessingModule } from '../jobsProgressing/jobsProcessing.module';
 import { TaskQueueModule } from '../taskQueue/taskQueue.module';
-import { TomProcessingModule } from '../tomManager/tomProcessing.module';
 import { QuestionsGeneratorService } from './questionsGenerator.service';
 import { RuneQuestionsController } from './runeQuestions.controller';
 
@@ -20,11 +21,12 @@ import { RuneQuestionsController } from './runeQuestions.controller';
         RuneTestSch,
         RuneTestQuestionSch,
         TomSch,
+        JobSch,
       ],
     }),
     AiModule,
     TaskQueueModule,
-    TomProcessingModule,
+    JobsProcessingModule,
   ],
   controllers: [RuneQuestionsController],
   providers: [QuestionsGeneratorService],

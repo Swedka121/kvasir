@@ -1,7 +1,7 @@
 import { defineEntity, p, type InferEntity } from '@mikro-orm/core';
 import { Icons } from '@org/types';
-import { TomProcessingState } from '../lib/tomProcessing.types';
 import { User } from './auth/user';
+import { JobSch } from './job';
 
 export const TomSch = defineEntity({
   name: 'Tom',
@@ -11,16 +11,10 @@ export const TomSch = defineEntity({
     name: p.string(),
     icon: p.enum(Icons),
     finished: p.boolean(),
-    processingStatus: p
-      .enum(TomProcessingState)
-      .default(TomProcessingState.Pending),
-    processingStage: p.string().nullable(),
-    processingCurrent: p.integer().nullable(),
-    processingTotal: p.integer().nullable(),
-    processingMessage: p.text().nullable(),
     createdAt: p.datetime(),
     updatedAt: p.datetime(),
     userId: p.manyToOne(User).mapToPk().deleteRule('cascade').index(),
+    jobId: p.oneToOne(JobSch).mapToPk().nullable().deleteRule('set null'),
   },
 });
 

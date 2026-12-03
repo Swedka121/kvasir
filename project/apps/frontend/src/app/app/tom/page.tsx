@@ -3,17 +3,17 @@
 import * as Card from '@org/ui/components/ui/card';
 import { Button } from '@org/ui/components/ui/button';
 import { Spinner } from '@org/ui/components/ui/spinner';
-import { useTomProcessing } from '@/components/providers/TomProcessingProvider';
+import { cn } from 'cn';
+import { Suspense, useCallback, useEffect } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
   tomQueryKeys,
   useTomQuery,
   useTomRunesQuery,
 } from '@/network/tomQueries';
-import { useQueryClient } from '@tanstack/react-query';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useEffect } from 'react';
-import { Progress } from '@org/ui/components/ui/progress';
-import { cn } from 'cn';
+import type { Tom } from '@/network/tomNetwork';
+import JobProcess from '@/components/blocks/JobProcess';
 
 export default function Page() {
   return (
@@ -34,46 +34,18 @@ function TomPageContent() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const tomId = searchParams.get('id') || '';
+  const requestedJobId = searchParams.get('jobId');
   const tomQuery = useTomQuery(tomId);
   const tom = tomQuery.data;
-  const { updates } = useTomProcessing();
-  const processingUpdate = updates[tomId];
-  const isFailed = processingUpdate?.status === 'failed';
-  const isCompleted =
-    tom?.processingStatus === 'completed' ||
-    processingUpdate?.status === 'completed';
-  const runesQuery = useTomRunesQuery(tomId, isCompleted);
+  const invalidateToms = useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: tomQueryKeys.all });
+  }, [queryClient]);
 
   useEffect(() => {
     if (!tomId) router.replace('/app');
   }, [router, tomId]);
 
-  useEffect(() => {
-    if (
-      processingUpdate?.status !== 'completed' &&
-      processingUpdate?.status !== 'failed'
-    ) {
-      return;
-    }
-
-    void queryClient.invalidateQueries({ queryKey: tomQueryKeys.all });
-  }, [processingUpdate, queryClient]);
-
   if (!tomId) return null;
-
-  if (isFailed) {
-    return (
-      <section className="flex flex-col items-center gap-4 py-16">
-        <h2 className="text-3xl font-bold">Tom creation failed</h2>
-        <p role="alert" className="text-destructive">
-          {processingUpdate.message}
-        </p>
-        <Button onClick={() => router.replace('/app')}>
-          Upload another PDF
-        </Button>
-      </section>
-    );
-  }
 
   if (tomQuery.isPending) {
     return (
@@ -93,43 +65,15 @@ function TomPageContent() {
     );
   }
 
-  if (!isCompleted) {
-    const current = processingUpdate?.current ?? tom.processingCurrent ?? 0;
-    const total = processingUpdate?.total ?? tom.processingTotal ?? 0;
-    const message =
-      processingUpdate?.message ??
-      tom.processingMessage ??
-      'Waiting for PDF processing to start.';
+  return (
+    <JobProcess jobId={requestedJobId || tom.jobId} onSettled={invalidateToms}>
+      <TomContent tom={tom} />
+    </JobProcess>
+  );
+}
 
-    return (
-      <section className="h-screen flex flex-col gap-4 py-8">
-        <p className="text-sm font-light">Creating Tom</p>
-        <h2 className="text-3xl font-bold">{tom.name}</h2>
-
-        {total > 0 ? (
-          <div className="flex-1 w-full flex justify-center items-center flex-col gap-2">
-            <Progress
-              className="w-1/2"
-              value={current}
-              max={total}
-              aria-label="PDF processing progress"
-            />
-            <p
-              role="status"
-              aria-live="polite"
-              className="text-sm font-light w-1/2"
-            >
-              {message}
-            </p>
-          </div>
-        ) : (
-          <div className="flex-1 w-full flex justify-center items-center">
-            <Spinner />
-          </div>
-        )}
-      </section>
-    );
-  }
+function TomContent({ tom }: { tom: Tom }) {
+  const runesQuery = useTomRunesQuery(tom.id);
 
   if (runesQuery.isPending) {
     return (
@@ -142,7 +86,7 @@ function TomPageContent() {
   if (runesQuery.isError) {
     return (
       <p role="alert" className="text-destructive">
-        Could not load this Tom`s runes.
+        Could not load this Tom&apos;s runes.
       </p>
     );
   }
@@ -167,17 +111,17 @@ function TomPageContent() {
               <p className="p-2 font-light">{rune.body}</p>
               <div className="flex flex-row justify-between items-center w-full h-max mt-4">
                 <h2 className="font-semibold">Tests</h2>
-                <Button variant={'secondary'}>Generate test</Button>
+                <Button variant="secondary">Generate test</Button>
               </div>
               <div
                 className={cn(
                   'min-h-50 w-full flex p-2',
-                  rune.tests.length == 0
+                  rune.tests.length === 0
                     ? 'items-center justify-center'
                     : 'flex-col gap-2',
                 )}
               >
-                {rune.tests.length == 0 ? (
+                {rune.tests.length === 0 ? (
                   <p>
                     Click Generate Test button to make something appear here
                   </p>

@@ -4,6 +4,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { authClient } from '@/lib/authClient';
 import {
   createTomFromPdf,
+  getJob,
   getTom,
   getTomRunes,
   getToms,
@@ -17,6 +18,8 @@ export const tomQueryKeys = {
     [...tomQueryKeys.all, 'detail', userId, tomId] as const,
   runes: (userId: string | null, tomId: string) =>
     [...tomQueryKeys.all, 'runes', userId, tomId] as const,
+  job: (userId: string | null, jobId: string) =>
+    ['jobs', userId, jobId] as const,
 };
 
 export function useTomsQuery() {
@@ -38,9 +41,22 @@ export function useTomQuery(tomId: string) {
     queryKey: tomQueryKeys.detail(userId, tomId),
     queryFn: () => getTom(tomId),
     enabled: !isPending && userId !== null && tomId.length > 0,
+  });
+}
+
+export function useJobQuery(jobId: string) {
+  const { data: session, isPending } = authClient.useSession();
+  const userId = session?.user.id ?? null;
+
+  return useQuery({
+    queryKey: tomQueryKeys.job(userId, jobId),
+    queryFn: () => getJob(jobId),
+    enabled: !isPending && userId !== null && jobId.length > 0,
     refetchInterval: (query) => {
       if (query.state.error || !query.state.data) return false;
-      return query.state.data.processingStatus === 'completed' ? false : 2000;
+      return ['completed', 'failed'].includes(query.state.data.status)
+        ? false
+        : 2000;
     },
   });
 }

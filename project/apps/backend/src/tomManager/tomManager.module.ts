@@ -7,10 +7,11 @@ import { RuneTextSch } from '../entities/runeText';
 import { RuneTestSch } from '../entities/runeTest';
 import { RuneTestQuestionSch } from '../entities/runeTestQuestion';
 import { TomSch } from '../entities/tom';
+import { JobSch } from '../entities/job';
+import { JobsProcessingModule } from '../jobsProgressing/jobsProcessing.module';
 import { PdfParseModule } from '../pdfParser/pdfParser.module';
 import { TomManagerController } from './tomManager.controller';
 import { TomManagerService } from './tomManager.service';
-import { TomProcessingModule } from './tomProcessing.module';
 import { TomProcessingQueueService } from './tomProcessingQueue.service';
 
 @Module({
@@ -23,11 +24,12 @@ import { TomProcessingQueueService } from './tomProcessingQueue.service';
         RuneImageSch,
         RuneTestSch,
         RuneTestQuestionSch,
+        JobSch,
       ],
     }),
     PdfParseModule,
     ImageManagerModule,
-    TomProcessingModule,
+    JobsProcessingModule,
   ],
   controllers: [TomManagerController],
   providers: [TomManagerService, TomProcessingQueueService],
