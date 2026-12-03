@@ -35,22 +35,37 @@ export type RuneTest = {
   questions: RuneTestQuestion[];
 };
 
-export type RuneTestQuestion = {
+export type GeneratedRuneTest = Pick<
+  RuneTest,
+  'id' | 'title' | 'createdAt' | 'updatedAt'
+> & {
+  jobId: string;
+};
+
+type RuneTestQuestionBase = {
   id: string;
   question: string;
-  type: 'true_false' | 'single_choice';
-  answer:
-    | { type: 'true_false'; correctAnswer: boolean }
-    | {
-        type: 'single_choice';
-        options: string[];
-        correctAnswerIndex: number;
-      };
   open: boolean;
   createdAt: string;
   updatedAt: string;
   runeTestId: string;
 };
+
+export type RuneTestQuestion = RuneTestQuestionBase &
+  (
+    | {
+        type: 'true_false';
+        answer: { type: 'true_false'; correctAnswer: boolean };
+      }
+    | {
+        type: 'single_choice';
+        answer: {
+          type: 'single_choice';
+          options: string[];
+          correctAnswerIndex: number;
+        };
+      }
+  );
 
 export type TomProcessingJob = {
   jobId: string;
@@ -87,6 +102,10 @@ function getTomsUrl() {
 
 function getJobsUrl() {
   return `${getBackendUrl()}/api/jobs`;
+}
+
+function getRuneQuestionsUrl() {
+  return `${getBackendUrl()}/api`;
 }
 
 function getApiErrorMessage(data: unknown): string | undefined {
@@ -149,6 +168,19 @@ export function getTomRunes(tomId: string) {
 export function getJob(jobId: string) {
   return requestJsonFrom<Job>(
     `${getJobsUrl()}/${encodeURIComponent(jobId)}`,
+  );
+}
+
+export function generateRuneQuestions(runeId: string) {
+  return requestJsonFrom<GeneratedRuneTest>(
+    `${getRuneQuestionsUrl()}/runes/${encodeURIComponent(runeId)}/questions`,
+    { method: 'POST' },
+  );
+}
+
+export function getRuneTest(testId: string) {
+  return requestJsonFrom<RuneTest>(
+    `${getRuneQuestionsUrl()}/rune-tests/${encodeURIComponent(testId)}`,
   );
 }
 

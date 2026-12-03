@@ -2,12 +2,9 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { io } from 'socket.io-client';
-import {
-  getBackendUrl,
-  type JobProcessingUpdate,
-} from './tomNetwork';
+import { getBackendUrl, type JobProcessingUpdate } from './tomNetwork';
 
-export function useTomProcessingSocket() {
+export function useJobProcessingSocket() {
   const backend = useMemo(() => {
     try {
       return { url: getBackendUrl(), error: null };

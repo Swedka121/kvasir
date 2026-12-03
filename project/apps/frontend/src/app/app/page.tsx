@@ -10,7 +10,7 @@ import { useRouter } from 'next/navigation';
 import { Spinner } from '@org/ui/components/ui/spinner';
 import { Button } from '@org/ui/components/ui/button';
 import { useQueryClient } from '@tanstack/react-query';
-import { useTomProcessing } from '@/components/providers/TomProcessingProvider';
+import { useJobProcessing } from '@/components/providers/TomProcessingProvider';
 
 const MAX_PDF_SIZE = 20 * 1024 * 1024;
 
@@ -33,7 +33,7 @@ export default function Page() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const mutation = useCreateTomMutation();
-  const { isReady, connectionError } = useTomProcessing();
+  const { isReady, connectionError } = useJobProcessing();
 
   return (
     <section className="w-full h-[calc(100vh-2em)] flex justify-center items-center relative">

@@ -5,7 +5,7 @@ import { useEffect } from 'react';
 import { Button } from '@org/ui/components/ui/button';
 import { Progress } from '@org/ui/components/ui/progress';
 import { Spinner } from '@org/ui/components/ui/spinner';
-import { useTomProcessing } from '@/components/providers/TomProcessingProvider';
+import { useJobProcessing } from '@/components/providers/TomProcessingProvider';
 import { useJobQuery } from '@/network/tomQueries';
 
 type JobProcessProps = {
@@ -21,11 +21,10 @@ export default function JobProcess({
 }: JobProcessProps) {
   const activeJobId = jobId ?? '';
   const jobQuery = useJobQuery(activeJobId);
-  const { updates } = useTomProcessing();
+  const { updates } = useJobProcessing();
   const processingUpdate = updates[activeJobId];
   const isFailed =
-    processingUpdate?.status === 'failed' ||
-    jobQuery.data?.status === 'failed';
+    processingUpdate?.status === 'failed' || jobQuery.data?.status === 'failed';
   const isCompleted =
     !activeJobId ||
     jobQuery.data?.status === 'completed' ||

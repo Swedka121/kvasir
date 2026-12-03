@@ -5,7 +5,7 @@ import * as Sidebar from '@org/ui/components/ui/sidebar';
 import { Button } from '@org/ui/components/ui/button';
 import { SidebarClose } from 'lucide-react';
 import { UserSidebar } from '@/components/blocks/UserSidebar';
-import { TomProcessingProvider } from '@/components/providers/TomProcessingProvider';
+import { JobProcessingProvider } from '@/components/providers/TomProcessingProvider';
 
 export default function Layout({ children }: PropsWithChildren) {
   const [mobileLastState, setMobileLastState] = useState<boolean>(false);
@@ -29,7 +29,7 @@ export default function Layout({ children }: PropsWithChildren) {
   }, [mobileLastState, resizeWatcherElementRef]);
 
   return (
-    <TomProcessingProvider>
+    <JobProcessingProvider>
       <TooltipProvider>
         <Sidebar.SidebarProvider
           open={isOpen}
@@ -58,6 +58,6 @@ export default function Layout({ children }: PropsWithChildren) {
           </section>
         </Sidebar.SidebarProvider>
       </TooltipProvider>
-    </TomProcessingProvider>
+    </JobProcessingProvider>
   );
 }

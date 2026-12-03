@@ -2,28 +2,29 @@
 
 import type { PropsWithChildren } from 'react';
 import { createContext, useContext } from 'react';
-import { useTomProcessingSocket } from '@/network/useTomProcessingSocket';
+import { useJobProcessingSocket } from '@/network/useJobProcessingSocket';
 
-type TomProcessingContextValue = ReturnType<typeof useTomProcessingSocket>;
+type TomProcessingContextValue = ReturnType<typeof useJobProcessingSocket>;
 
-const TomProcessingContext =
-  createContext<TomProcessingContextValue | null>(null);
+const JobProcessingContext = createContext<TomProcessingContextValue | null>(
+  null,
+);
 
-export function TomProcessingProvider({ children }: PropsWithChildren) {
-  const processing = useTomProcessingSocket();
+export function JobProcessingProvider({ children }: PropsWithChildren) {
+  const processing = useJobProcessingSocket();
 
   return (
-    <TomProcessingContext.Provider value={processing}>
+    <JobProcessingContext.Provider value={processing}>
       {children}
-    </TomProcessingContext.Provider>
+    </JobProcessingContext.Provider>
   );
 }
 
-export function useTomProcessing() {
-  const processing = useContext(TomProcessingContext);
+export function useJobProcessing() {
+  const processing = useContext(JobProcessingContext);
   if (!processing) {
     throw new Error(
-      'useTomProcessing must be used within a TomProcessingProvider.',
+      'useJobProcessing must be used within a JobProcessingProvider.',
     );
   }
 

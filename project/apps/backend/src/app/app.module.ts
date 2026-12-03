@@ -6,6 +6,7 @@ import { AuthWrapperModule } from '../auth/auth.module';
 import { TaskQueueModule } from '../taskQueue/taskQueue.module';
 import { RuneQuestionsModule } from '../runeQuestions/runeQuestions.module';
 import { TomManagerModule } from '../tomManager/tomManager.module';
+import { ChatModule } from '../chat/chat.module';
 
 @Module({
   imports: [
@@ -15,6 +16,7 @@ import { TomManagerModule } from '../tomManager/tomManager.module';
     TaskQueueModule,
     TomManagerModule,
     RuneQuestionsModule,
+    ChatModule,
   ],
 })
 export class AppModule {}
