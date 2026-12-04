@@ -121,7 +121,15 @@ jobs:
   frontend:
     needs: [affected, quality]
     if: needs.affected.outputs.frontend == 'true' && github.event_name != 'release'
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: build
+          - os: windows-latest
+            target: build-tauri
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -132,21 +140,31 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: project/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@stable
+        if: matrix.os == 'windows-latest'
+        with:
+          targets: x86_64-pc-windows-msvc
 
       - run: npm ci
         working-directory: project
 
-      - name: Build affected static pages
-        run: >
-          npx nx run-many -t build --projects=@org/frontend
+      - name: Build frontend
+        run: npx nx run @org/frontend:${{ matrix.target }}
         working-directory: project
 
-  release:
+  release-build:
     needs: [affected, quality]
     if: needs.affected.outputs.frontend == 'true' && github.event_name == 'release'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: linux
+          - os: windows-latest
+            platform: windows
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -157,27 +175,56 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: project/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Tauri Linux dependencies
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential \
+            curl \
+            file \
+            libayatana-appindicator3-dev \
+            libssl-dev \
+            libwebkit2gtk-4.1-dev \
+            libxdo-dev \
+            librsvg2-dev \
+            patchelf \
+            wget
 
       - run: npm ci
         working-directory: project
 
       - name: Build Tauri release bundles
-        run: >
-          npx nx run-many -t docker:build --projects=@org/frontend
+        run: npx nx run @org/frontend:build-tauri
         working-directory: project
 
-      - name: Extract release artifacts
-        run: |
-          mkdir -p release-artifacts/packages
-          docker create --name frontend-release apps-frontend
-          docker cp frontend-release:/artifacts/packages/. release-artifacts/packages/
-          docker rm frontend-release
-        working-directory: project
+      - name: Upload release bundles
+        uses: actions/upload-artifact@v4
+        with:
+          name: kvasir-release-${{ matrix.platform }}
+          path: project/apps/frontend/src-tauri/target/release/bundle/
+          if-no-files-found: error
+
+  publish-release:
+    needs: release-build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download release bundles
+        uses: actions/download-artifact@v4
+        with:
+          pattern: kvasir-release-*
+          path: release-artifacts
+          merge-multiple: true
 
       - name: Upload assets to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: project/release-artifacts/packages/*
+          files: release-artifacts/**/*
 
   backend:
     needs: [affected, quality]

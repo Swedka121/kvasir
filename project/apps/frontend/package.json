@@ -11,6 +11,16 @@
           "^typecheck"
         ]
       },
+      "build-tauri": {
+        "dependsOn": [
+          "build"
+        ],
+        "executor": "nx:run-commands",
+        "options": {
+          "cwd": "apps/frontend",
+          "command": "npm run tauri -- build"
+        }
+      },
       "typecheck": {
         "dependsOn": [
           "^build",

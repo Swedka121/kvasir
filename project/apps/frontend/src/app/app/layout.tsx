@@ -41,7 +41,7 @@ export default function Layout({ children }: PropsWithChildren) {
           >
             <UserSidebar />
             <main className="flex-1 h-full p-4 flex flex-col">
-              <div className="w-full h-8 xl:hidden flex justify-end gap-2">
+              <div className="w-screen h-8 xl:hidden flex justify-end gap-2 fixed top-0 left-0 p-4 z-10">
                 <Button
                   className={'w-8 h-8 ml-auto'}
                   variant={'secondary'}

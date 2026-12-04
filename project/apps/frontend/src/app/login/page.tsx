@@ -33,8 +33,10 @@ export default function Page() {
     );
   return (
     <section className="w-screen h-screen flex justify-center items-center flex-col gap-2">
-      <h2>Please continue in the your browser</h2>
       <Spinner />
+      <h2 className="text-sm font-light">
+        Please continue in the your browser
+      </h2>
     </section>
   );
 }

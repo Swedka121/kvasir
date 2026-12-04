@@ -63,7 +63,9 @@ export default function Page() {
       </div>
       <div className="flex flex-col items-center p-4 relative">
         <div className="absolute w-[125%] h-[125%] -mt-[15,5%] -ml-[15,5%] -z-10 blur-xl bg-accent/20 rounded-3xl"></div>
-        <h2 className="text-5xl font-bold">What are we studying next?</h2>
+        <h2 className="text-5xl font-bold text-center">
+          What are we studying next?
+        </h2>
         <p className="mt-2">Put your notes or book here to start</p>
         {mutation.isPending ? (
           <div className="mt-10 flex w-full flex-col items-center gap-3">
