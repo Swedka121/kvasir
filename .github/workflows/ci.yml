@@ -201,11 +201,25 @@ jobs:
         run: npx nx run @org/frontend:build-tauri
         working-directory: project
 
-      - name: Upload release bundles
+      - name: Upload Linux installers
+        if: matrix.platform == 'linux'
         uses: actions/upload-artifact@v4
         with:
-          name: kvasir-release-${{ matrix.platform }}
-          path: project/apps/frontend/src-tauri/target/release/bundle/
+          name: kvasir-release-linux
+          path: |
+            project/apps/frontend/src-tauri/target/release/bundle/deb/*.deb
+            project/apps/frontend/src-tauri/target/release/bundle/rpm/*.rpm
+            project/apps/frontend/src-tauri/target/release/bundle/appimage/*.AppImage
+          if-no-files-found: error
+
+      - name: Upload Windows installers
+        if: matrix.platform == 'windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: kvasir-release-windows
+          path: |
+            project/apps/frontend/src-tauri/target/release/bundle/msi/*.msi
+            project/apps/frontend/src-tauri/target/release/bundle/nsis/*.exe
           if-no-files-found: error
 
   publish-release:
