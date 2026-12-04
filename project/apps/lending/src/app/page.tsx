@@ -183,14 +183,22 @@ export default function Page() {
               className="absolute top-0 left-0 w-full h-full z-0"
             />
           </div>
-          <div className="relative rounded-sm bg-accent/40 md:col-span-2 p-5 min-h-72 lg:min-h-0">
+          <div className="relative rounded-sm bg-accent/40 md:col-span-2 p-5 min-h-72 lg:min-h-0 overflow-clip">
             <h2 className="text-xl font-bold font-mono z-20 relative">
-              <span className="text-3xl font-black font-sans">03</span> Material
-              Chaos
+              <span className="text-3xl font-black font-sans ">03</span>{' '}
+              Material Chaos
             </h2>
-            <p className="font-light text-sm">
+            <p className="font-light text-sm z-20 relative">
               The lack of structure in heavy PDF documents.
             </p>
+            <div className="w-full h-30 absolute top-0 left-0 backdrop-blur-lg bg-black/20 z-10 blur-md"></div>
+            <Image
+              src={'/illustration3.jpg'}
+              width={1440}
+              height={800}
+              alt="il3"
+              className="absolute top-0 left-0 w-full h-full z-0"
+            />
           </div>
           <div className="relative rounded-sm bg-accent/40 md:col-span-1 overflow-hidden min-h-72 lg:min-h-0 max-md:hidden">
             <Dither
