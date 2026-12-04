@@ -1,45 +1,45 @@
 'use client';
 
+// import * as Field from '@org/ui/components/ui/field';
+// import { Input } from '@org/ui/components/ui/input';
+// import * as InGr from '@org/ui/components/ui/input-group';
+// import { Checkbox } from '@org/ui/components/ui/checkbox';
+// import Link from 'next/link';
+// import { Eye, EyeClosed } from 'lucide-react';
+// import { useState } from 'react';
+// import { Controller, useForm } from 'react-hook-form';
+// import { zodResolver } from '@hookform/resolvers/zod';
+// import z from 'zod';
 import Grainient from '@org/ui/components/Grainient';
 import { Button } from '@org/ui/components/ui/button';
 import * as Card from '@org/ui/components/ui/card';
-import * as Field from '@org/ui/components/ui/field';
-import { Input } from '@org/ui/components/ui/input';
-import * as InGr from '@org/ui/components/ui/input-group';
-import { Checkbox } from '@org/ui/components/ui/checkbox';
-import Link from 'next/link';
-import { Eye, EyeClosed } from 'lucide-react';
-import { useState } from 'react';
-import z from 'zod';
-import { Controller, useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
 import * as icons from 'simple-icons';
 import { SimpleIcon } from '../../components/simple-icon';
 import { authClient } from '@/lib/authClient';
 
-const zodLoginSchema = z.object({
-  email: z.email(),
-  password: z.string(),
-  checkedRights: z.literal(true),
-});
+// const zodLoginSchema = z.object({
+//   email: z.email(),
+//   password: z.string(),
+//   checkedRights: z.literal(true),
+// });
 
 export default function Page() {
-  const [passwordClosed, setPasswordClosed] = useState(false);
-  const togglePasswordClosed = () => setPasswordClosed((val) => !val);
+  // const [passwordClosed, setPasswordClosed] = useState(false);
+  // const togglePasswordClosed = () => setPasswordClosed((val) => !val);
 
-  const {
-    register,
-    control,
-    handleSubmit,
-    formState: { errors, isValid },
-  } = useForm<z.infer<typeof zodLoginSchema>>({
-    mode: 'onChange',
-    resolver: zodResolver(zodLoginSchema),
-  });
+  // const {
+  //   register,
+  //   control,
+  //   handleSubmit,
+  //   formState: { errors, isValid },
+  // } = useForm<z.infer<typeof zodLoginSchema>>({
+  //   mode: 'onChange',
+  //   resolver: zodResolver(zodLoginSchema),
+  // });
 
-  const submit = handleSubmit((data) => {
-    console.log('Submit!');
-  });
+  // const submit = handleSubmit((data) => {
+  //   console.log('Submit!');
+  // });
 
   return (
     <section className="w-screen h-screen flex flex-col items-center">
@@ -90,7 +90,7 @@ export default function Page() {
             />
             Continue with Google
           </Button>
-          <div className="w-full border-t-2 border-accent/50"></div>
+          {/* <div className="w-full border-t-2 border-accent/50"></div>
           <form onSubmit={submit}>
             <Field.Field className="gap-5">
               <Field.FieldGroup className="gap-2">
@@ -176,7 +176,7 @@ export default function Page() {
                 ) : null}
               </Field.FieldGroup>
             </Field.Field>
-          </form>
+          </form> */}
         </Card.CardContent>
       </Card.Card>
     </section>
