@@ -130,6 +130,9 @@ jobs:
           - os: windows-latest
             target: build-tauri
     runs-on: ${{ matrix.os }}
+    env:
+      NEXT_PUBLIC_BACKEND_URL: ${{ vars.NEXT_PUBLIC_BACKEND_URL }}
+      NEXT_PUBLIC_LENDING_URL: ${{ vars.NEXT_PUBLIC_LENDING_URL }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -140,6 +143,10 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: project/package-lock.json
+
+      - name: Validate frontend build configuration
+        run: >
+          node -e "for (const name of ['NEXT_PUBLIC_BACKEND_URL', 'NEXT_PUBLIC_LENDING_URL']) { if (!process.env[name]) { console.error(name + ' is required'); process.exitCode = 1; } }"
 
       - uses: dtolnay/rust-toolchain@stable
         if: matrix.os == 'windows-latest'
@@ -165,6 +172,9 @@ jobs:
           - os: windows-latest
             platform: windows
     runs-on: ${{ matrix.os }}
+    env:
+      NEXT_PUBLIC_BACKEND_URL: ${{ vars.NEXT_PUBLIC_BACKEND_URL }}
+      NEXT_PUBLIC_LENDING_URL: ${{ vars.NEXT_PUBLIC_LENDING_URL }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -175,6 +185,10 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: project/package-lock.json
+
+      - name: Validate frontend build configuration
+        run: >
+          node -e "for (const name of ['NEXT_PUBLIC_BACKEND_URL', 'NEXT_PUBLIC_LENDING_URL']) { if (!process.env[name]) { console.error(name + ' is required'); process.exitCode = 1; } }"
 
       - uses: dtolnay/rust-toolchain@stable
 
