@@ -33,7 +33,7 @@ export default function RootLayout({
         'dark',
       )}
     >
-      <body className="bg-background">
+      <body className="bg-background w-screen overflow-x-clip">
         <QueryProvider>{children}</QueryProvider>
       </body>
     </html>
