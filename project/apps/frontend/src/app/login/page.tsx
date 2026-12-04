@@ -26,7 +26,7 @@ export default function Page() {
             You can return to the login page and try again
           </p>
           <Link href={'/'} className="mt-10">
-            <Button>Go back</Button>
+            <Button>Go back!</Button>
           </Link>
         </div>
       </section>
