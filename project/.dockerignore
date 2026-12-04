@@ -11,3 +11,5 @@ node_modules
 google_service_ac.json
 **/google_service_ac.json
 *.log
+!apps/lending/.next/standalone/node_modules
+!apps/lending/.next/standalone/node_modules/**
