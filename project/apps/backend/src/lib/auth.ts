@@ -17,6 +17,9 @@ export function createAuth(orm: MikroORM) {
       : undefined,
     basePath: '/api/auth',
     secret: process.env.BETTER_AUTH_SECRET,
+    rateLimit: {
+      enabled: false,
+    },
     socialProviders: {
       google: {
         clientId: process.env.GOOGLE_CLIENT_ID as string,
